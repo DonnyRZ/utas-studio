@@ -41,6 +41,7 @@ trap 'exit 143' TERM
 [[ -z $(docker ps -q --filter "label=com.docker.compose.project=utas-prod-$slot") ]] || { echo 'Spare slot is busy.' >&2; exit 75; }
 if [[ -n "$old" ]]; then python3 "$ops/probe.py" "http://127.0.0.1:$GATEWAY_PORT" "$(cat "$site/active-commit")"; fi
 docker compose --env-file "$COMPOSE_ENV_FILE" -p utas-prod-database -f "$ops/database.compose.yaml" up -d --no-build --wait --wait-timeout 120
+python3 "$ops/bootstrap-db.py" "$RUNTIME_ENV_FILE" "$MIGRATE_ENV_FILE"
 mkdir -p "$site/backups"
 backup="$site/backups/$(date -u +%Y%m%dT%H%M%SZ)-$RELEASE_SHA.dump"
 docker exec utas-prod-postgres pg_dump -U utas_admin -d utas_studio --format=custom > "$backup.tmp"

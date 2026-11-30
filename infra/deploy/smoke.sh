@@ -5,7 +5,9 @@ revision=${2:?Revision required}
 web="utas-smoke-web-$GITHUB_RUN_ID"; worker="utas-smoke-worker-$GITHUB_RUN_ID"
 cleanup() { docker rm -f "$web" "$worker" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-common=(--network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --env DATABASE_URL --env UTAS_MODE=demo --env OPENAI_API_KEY= --cap-drop ALL --security-opt no-new-privileges)
+common=(--network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --env-file "${SMOKE_RUNTIME_ENV:?Private smoke runtime configuration required}" --env UTAS_MODE=demo --env OPENAI_API_KEY= --cap-drop ALL --security-opt no-new-privileges)
+docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+  --env-file "${SMOKE_MIGRATE_ENV:?Private smoke migration configuration required}" "$image" node ops/migrate.mjs
 docker run -d --name "$web" "${common[@]}" --env HOSTNAME=127.0.0.1 --env PORT=17832 --env "APP_REVISION=$revision" "$image" >/dev/null
 docker run -d --name "$worker" "${common[@]}" "$image" node ops/worker.mjs >/dev/null
 ready=false

@@ -14,7 +14,7 @@ docker pull "$APP_IMAGE"
 unset GH_TOKEN
 release="/var/www/utas-studio/prod/releases/$RELEASE_SHA"
 mkdir -p "$release"
-for file in compose.yaml database.compose.yaml gateway.compose.yaml deploy.sh config.sh gateway.sh probe.py cleanup.sh assets.py; do
+for file in compose.yaml database.compose.yaml gateway.compose.yaml deploy.sh config.sh gateway.sh probe.py cleanup.sh assets.py bootstrap-db.py; do
   install -m 600 "infra/deploy/$file" "$release/$file"
 done
 bash "$release/deploy.sh"

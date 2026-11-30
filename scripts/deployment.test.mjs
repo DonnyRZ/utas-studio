@@ -108,6 +108,7 @@ esac
 exit 0
 `, 0o700);
   write(join(bin, 'python3'), `#!/bin/bash
+if [[ "$1" == */bootstrap-db.py ]]; then exit 0; fi
 if [[ "$1" == */probe.py ]]; then
  [[ "$SCENARIO" != public-failure || "$2" != https://* ]] || exit 1
  exit 0

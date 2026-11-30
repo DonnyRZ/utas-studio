@@ -19,16 +19,16 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
         env:
-          POSTGRES_USER: utas
+          POSTGRES_USER: utas_admin
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: utas_test
         ports: ['127.0.0.1:54326:5432']
         options: >-
-          --health-cmd "pg_isready -U utas -d utas_test"
+          --health-cmd "pg_isready -U utas_admin -d utas_test"
           --health-interval 5s --health-retries 15
     env:
-      DATABASE_URL: postgresql://utas@127.0.0.1:54326/utas_test
-      UTAS_TEST_DATABASE_URL: postgresql://utas@127.0.0.1:54326/utas_test
+      DATABASE_URL: postgresql://utas_admin@127.0.0.1:54326/utas_test
+      UTAS_TEST_DATABASE_URL: postgresql://utas_admin@127.0.0.1:54326/utas_test
       UTAS_MODE: demo
       OPENAI_API_KEY: ''
     outputs:
@@ -45,6 +45,14 @@ jobs:
       - run: npm test
       - run: npm run test:deployment
       - run: npm run build
+      - name: Prepare disposable owner/runtime roles for image smoke
+        env: {UTAS_DB_CONTAINER: '${{ job.services.postgres.id }}'}
+        run: |
+          node scripts/prepare-smoke-db.mjs
+          # GITHUB_ENV values become available to the next step.
+      - name: Bootstrap image-smoke roles without displaying credentials
+        env: {UTAS_DB_CONTAINER: '${{ job.services.postgres.id }}'}
+        run: python3 infra/deploy/bootstrap-db.py "$SMOKE_RUNTIME_ENV" "$SMOKE_MIGRATE_ENV"
       - name: Assemble the already-built runtime
         run: |
           npm prune --omit=dev --no-audit --no-fund
