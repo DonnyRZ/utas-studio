@@ -97,6 +97,8 @@ After switching, gateway checks run again, plus public HTTPS checks when the
 `prod` Environment variable `APP_URL` is configured. A pre-commit failure restores
 the old pointer and removes only the failed candidate. A failed first release
 removes its pointer and reports failure. It never restores a database automatically.
+If committing the release markers fails, their previous state is restored along
+with the route; a partly written marker cannot label old traffic as the new release.
 After success, the old worker receives graceful shutdown (up to five minutes)
 before container removal; the pg-boss queue and completed drafts persist in DB.
 Jobs retain pg-boss retry/at-least-once semantics; this is not an exactly-once claim.

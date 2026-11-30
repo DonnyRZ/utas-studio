@@ -83,7 +83,7 @@ for (const scenario of ['good', 'bad-health', 'empty-js', 'foreign-asset']) linu
   } finally { await new Promise(r => server.close(r)); }
 });
 
-for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
+for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'marker-failure', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
   const root = fixture(); const bin = join(root, 'bin'); mkdirSync(bin);
   const log = join(root, 'commands'); const ops = resolve('infra/deploy');
   mkdirSync(join(root, 'gateway/routes/green'), { recursive: true });
@@ -115,6 +115,14 @@ if [[ "$1" == */probe.py ]]; then
 fi
 exec /usr/bin/python3 "$@"
 `, 0o700);
+  write(join(bin, 'mv'), `#!/bin/bash
+for destination in "$@"; do :; done
+if [[ "$SCENARIO" == marker-failure && "$destination" == "$UTAS_DEPLOY_ROOT/active-slot" && ! -f "$UTAS_DEPLOY_ROOT/marker-failed-once" ]]; then
+ touch "$UTAS_DEPLOY_ROOT/marker-failed-once"
+ exit 1
+fi
+exec /usr/bin/mv "$@"
+`, 0o700);
   try {
     const result = spawnSync('/bin/bash', [join(ops, 'deploy.sh')], { encoding: 'utf8', env: { ...process.env,
       PATH: bin + ':' + process.env.PATH, UTAS_DEPLOY_ROOT: root, SCENARIO: scenario, LOG: log,
@@ -123,5 +131,11 @@ exec /usr/bin/python3 "$@"
     assert.equal(result.status === 0, scenario === 'success', result.stderr);
     assert.equal(readFileSync(join(root, 'active-commit'), 'utf8').trim(), scenario === 'success' ? sha : old);
     assert.equal(readlinkSync(join(root, 'gateway/current')), scenario === 'success' ? 'routes/blue' : 'routes/green');
+    if (scenario !== 'success') {
+      assert.equal(readFileSync(join(root, 'active-image'), 'utf8'), `ghcr.io/donnyrz/utas-studio:prod-sha-${old}-1-1`);
+      assert.equal(existsSync(join(root, 'rollback-image')), false);
+      assert.equal(existsSync(join(root, 'rollback-commit')), false);
+      assert.equal(existsSync(join(root, 'active-slot.next')), false);
+    }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
