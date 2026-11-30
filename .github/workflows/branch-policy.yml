@@ -1,0 +1,19 @@
+name: Branch policy
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+permissions: {contents: read}
+jobs:
+  branch-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Only same-repository topic PRs target production
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          [[ "$BASE" == main && "$HEAD_REPOSITORY" == "$GITHUB_REPOSITORY" && ${#HEAD} -le 100 ]]
+          [[ "$HEAD" =~ ^(feat|fix|refactor|perf|test|docs|chore|build|ci|security)/[a-z0-9]+(-[a-z0-9]+)*$ ]]

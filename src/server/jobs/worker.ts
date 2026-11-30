@@ -1,4 +1,7 @@
 import { PgBoss } from 'pg-boss';
+import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { databaseUrl, mode } from '../config';
 import { pool } from '../db/client';
 import { finish } from '../db/jobs';
@@ -43,10 +46,12 @@ async function main() {
     await perform(item.data.id);
   });
   await dispatch();
+  const heartbeat = () => writeFile(join(tmpdir(), 'utas-worker-heartbeat'), String(Date.now()), { mode: 0o600 });
+  await heartbeat();
   let inFlight: Promise<void> | undefined;
   const timer = setInterval(() => {
     if (inFlight) return;
-    inFlight = dispatch().catch((error) => console.error('Pengiriman antrean', error.message))
+    inFlight = dispatch().then(heartbeat).catch((error) => console.error('Pengiriman antrean', error.message))
       .finally(() => { inFlight = undefined; });
   }, 1500);
   let stopping = false;
@@ -55,7 +60,7 @@ async function main() {
     stopping = true;
     clearInterval(timer);
     await inFlight;
-    await boss.stop({ graceful: true, timeout: 15000 });
+    await boss.stop({ graceful: true, timeout: 300_000 });
     await pool.end();
   };
   process.once('SIGTERM', () => void shutdown());

@@ -1,0 +1,127 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, chmodSync, rmSync, existsSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { validPullRequest, validRelease } from './branch-policy.mjs';
+
+const repository = 'DonnyRZ/utas-studio';
+const sha = 'a'.repeat(40), old = 'b'.repeat(40);
+const linux = (name, fn) => test(name, { skip: process.platform !== 'linux' }, fn);
+const write = (path, text, mode = 0o600) => writeFileSync(path, text, { mode });
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), 'utas-deploy-test-'));
+  mkdirSync(join(root, 'shared'));
+  for (const name of ['api.env', 'migrate.env', 'postgres.env']) write(join(root, 'shared', name), '# private fixture\n');
+  write(join(root, 'shared/compose.env'), 'GATEWAY_PORT=17431\nBLUE_PORT=17432\nGREEN_PORT=17433\nDATABASE_PORT=15432\n');
+  return root;
+}
+
+test('only same-repository topic PRs enter main', () => {
+  const pr = { base: { ref: 'main' }, head: { ref: 'ci/production-deployment', repo: { full_name: repository } } };
+  assert.ok(validPullRequest(pr, repository));
+  assert.ok(!validPullRequest({ ...pr, base: { ref: 'develop' } }, repository));
+  assert.ok(!validPullRequest({ ...pr, head: { ...pr.head, repo: { full_name: 'external/fork' } } }, repository));
+  assert.ok(!validPullRequest({ ...pr, head: { ...pr.head, ref: 'main' } }, repository));
+});
+test('direct pushes, unmerged PRs and mismatched commits cannot release', () => {
+  const pr = { base: { ref: 'main' }, head: { ref: 'fix/example', repo: { full_name: repository } }, merged_at: 'now', merge_commit_sha: sha };
+  assert.ok(validRelease([pr], repository, sha));
+  assert.ok(!validRelease([], repository, sha));
+  assert.ok(!validRelease([{ ...pr, merged_at: null }], repository, sha));
+  assert.ok(!validRelease([pr], repository, old));
+});
+for (const scenario of ['good', 'duplicate', 'shell', 'public', 'collision']) linux(`private config: ${scenario}`, () => {
+  const root = fixture();
+  try {
+    const path = join(root, 'shared/compose.env');
+    if (scenario === 'duplicate') write(path, readFileSync(path) + 'BLUE_PORT=17434\n');
+    if (scenario === 'shell') write(path, readFileSync(path) + 'EXTRA=$(touch bad)\n');
+    if (scenario === 'public') chmodSync(join(root, 'shared/api.env'), 0o644);
+    if (scenario === 'collision') write(path, readFileSync(path, 'utf8').replace('17433', '17432'));
+    const result = spawnSync('/bin/bash', ['-euc', 'source infra/deploy/config.sh; printf "%s" "$GATEWAY_PORT"'], { encoding: 'utf8', env: { ...process.env, UTAS_DEPLOY_ROOT: root } });
+    assert.equal(result.status, scenario === 'good' ? 0 : 78, result.stderr);
+    if (scenario === 'good') assert.equal(result.stdout, '17431');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+for (const scenario of ['good', 'missing-manifest', 'symlink', 'collision']) linux(`immutable assets: ${scenario}`, () => {
+  const root = fixture(); const source = join(root, 'source');
+  mkdirSync(source); write(join(source, 'shared.js'), 'shared');
+  const run = (...args) => spawnSync('python3', ['infra/deploy/assets.py', ...args], { encoding: 'utf8' });
+  try {
+    assert.equal(run('record', root, old, source).status, 0);
+    write(join(root, 'active-commit'), old); write(join(root, 'rollback-commit'), sha);
+    write(join(source, 'new.css'), 'new');
+    assert.equal(run('record', root, sha, source).status, 0);
+    const assets = join(root, 'gateway/assets/_next/static'); write(join(assets, 'unused.js'), 'obsolete');
+    if (scenario === 'missing-manifest') rmSync(join(root, 'assets-manifests', sha + '.json'));
+    if (scenario === 'symlink') symlinkSync(join(root, 'shared/api.env'), join(assets, 'link'));
+    if (scenario === 'collision') {
+      write(join(source, 'shared.js'), 'different');
+      assert.notEqual(run('record', root, sha, source).status, 0);
+      assert.equal(readFileSync(join(assets, 'shared.js'), 'utf8'), 'shared');
+    } else {
+      assert.equal(run('cleanup', root).status === 0, scenario === 'good');
+      assert.equal(existsSync(join(assets, 'unused.js')), scenario !== 'good');
+      assert.ok(existsSync(join(assets, 'shared.js')) && existsSync(join(assets, 'new.css')));
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+for (const scenario of ['good', 'bad-health', 'empty-js', 'foreign-asset']) linux(`HTTP probe: ${scenario}`, async () => {
+  const server = createServer((req, res) => {
+    if (req.url === '/api/health') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ status: scenario === 'bad-health' ? 'unavailable' : 'ok', revision: sha })); }
+    else if (req.url === '/') { res.setHeader('Content-Type', 'text/html'); res.end(`<!doctype html><link href="/_next/static/main.css" rel="stylesheet"><script src="${scenario === 'foreign-asset' ? 'https://example.org' : ''}/_next/static/main.js"></script>`); }
+    else { res.setHeader('Content-Type', req.url.endsWith('.css') ? 'text/css' : 'text/javascript'); res.end(scenario === 'empty-js' && req.url.endsWith('.js') ? '' : 'body'); }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  try {
+    const child = spawn('python3', ['infra/deploy/probe.py', `http://127.0.0.1:${server.address().port}`, sha], { stdio: 'ignore' });
+    const code = await new Promise(r => child.once('exit', r));
+    assert.equal(code === 0, scenario === 'good');
+  } finally { await new Promise(r => server.close(r)); }
+});
+
+for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
+  const root = fixture(); const bin = join(root, 'bin'); mkdirSync(bin);
+  const log = join(root, 'commands'); const ops = resolve('infra/deploy');
+  mkdirSync(join(root, 'gateway/routes/green'), { recursive: true });
+  symlinkSync('routes/green', join(root, 'gateway/current'));
+  write(join(root, 'active-slot'), 'green'); write(join(root, 'active-commit'), old);
+  write(join(root, 'active-image'), `ghcr.io/donnyrz/utas-studio:prod-sha-${old}-1-1`);
+  write(join(bin, 'docker'), `#!/bin/bash
+printf '%s\\n' "$*" >> "$LOG"
+case "$1" in
+ image)
+  if [[ "$2" == inspect ]]; then
+   case "$*" in *revision*) echo "$RELEASE_SHA";; *source*) echo https://github.com/DonnyRZ/utas-studio;; *) echo "$EXPECTED_IMAGE_ID";; esac
+  fi;;
+ ps) [[ "$SCENARIO" != busy || "$*" != *label=com.docker.compose.project=utas-prod-blue* ]] || echo occupied;;
+ compose)
+  [[ "$SCENARIO" != candidate-failure || "$*" != *' up -d --no-build --wait --wait-timeout 120'* || "$*" == *database.compose.yaml* ]] || exit 1
+  [[ "$*" != *' ps -q web'* ]] || echo candidate;;
+ exec) [[ "$*" != *pg_dump* ]] || echo fake-dump;;
+ run) [[ "$SCENARIO" != migration-failure ]] || exit 1;;
+ cp) for target in "$@"; do :; done; mkdir -p "$target"; echo 'asset' > "$target/chunk.js";;
+esac
+exit 0
+`, 0o700);
+  write(join(bin, 'python3'), `#!/bin/bash
+if [[ "$1" == */bootstrap-db.py ]]; then exit 0; fi
+if [[ "$1" == */probe.py ]]; then
+ [[ "$SCENARIO" != public-failure || "$2" != https://* ]] || exit 1
+ exit 0
+fi
+exec /usr/bin/python3 "$@"
+`, 0o700);
+  try {
+    const result = spawnSync('/bin/bash', [join(ops, 'deploy.sh')], { encoding: 'utf8', env: { ...process.env,
+      PATH: bin + ':' + process.env.PATH, UTAS_DEPLOY_ROOT: root, SCENARIO: scenario, LOG: log,
+      APP_IMAGE: `ghcr.io/donnyrz/utas-studio:prod-sha-${sha}-2-1`, RELEASE_SHA: sha,
+      EXPECTED_IMAGE_ID: 'sha256:' + 'c'.repeat(64), PUBLIC_APP_URL: 'https://app.example.invalid' } });
+    assert.equal(result.status === 0, scenario === 'success', result.stderr);
+    assert.equal(readFileSync(join(root, 'active-commit'), 'utf8').trim(), scenario === 'success' ? sha : old);
+    assert.equal(readlinkSync(join(root, 'gateway/current')), scenario === 'success' ? 'routes/blue' : 'routes/green');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

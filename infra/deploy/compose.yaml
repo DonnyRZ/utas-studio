@@ -1,0 +1,39 @@
+x-app: &app
+  image: ${APP_IMAGE:?Verified image required}
+  env_file: ${RUNTIME_ENV_FILE:?Private runtime env required}
+  network_mode: host
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+    - /app/.next/cache:rw,nosuid,size=32m,uid=1000,gid=1000
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '3'}
+services:
+  web:
+    <<: *app
+    mem_limit: 512m
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 127.0.0.1
+      PORT: ${APP_PORT:?Slot port required}
+      APP_REVISION: ${RELEASE_SHA:?Commit required}
+    stop_grace_period: 30s
+  worker:
+    <<: *app
+    mem_limit: 256m
+    command: [node, ops/worker.mjs]
+    environment:
+      NODE_ENV: production
+      APP_REVISION: ${RELEASE_SHA:?Commit required}
+    stop_grace_period: 330s
+    healthcheck:
+      test: [CMD, node, ops/worker-health.mjs]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6

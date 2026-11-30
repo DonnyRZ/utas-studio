@@ -2,6 +2,10 @@
 
 Aplikasi lokal untuk membuat blueprint gaya dari contoh utas dan menyiapkan hingga 25 draf Threads per batch.
 
+Pipeline production ke VPS, runner khusus, blue-green web/worker, backup/migrasi,
+dan langkah domain dijelaskan pada [panduan deployment](docs/deployment.md).
+Alurnya topic branch → PR `main` → CI → production; tidak ada staging.
+
 ## Mulai di komputer sendiri
 
 Siapkan Node.js 24 dan Docker dengan Docker Compose. Dari folder proyek, jalankan:
