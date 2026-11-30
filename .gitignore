@@ -16,4 +16,6 @@ backups/
 *.key
 *.pem
 *.log
+release-image.tar.gz
+release-image-*.part
 .DS_Store

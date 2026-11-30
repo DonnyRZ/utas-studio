@@ -67,7 +67,8 @@ jobs:
           bash infra/deploy/smoke.sh "$image" "$GITHUB_SHA"
           printf 'image=%s\nimage_id=%s\n' "$image" "$(docker image inspect "$image" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            docker save "$image" | gzip -1 > release-image.tar.gz
+            docker save "$image" | gzip -6 > release-image.tar.gz
+            printf 'Compressed release archive: %s bytes\n' "$(stat -c '%s' release-image.tar.gz)"
             printf 'archive_sha256=%s\n' "$(sha256sum release-image.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
             split -n 5 -d -a 1 --additional-suffix=.part release-image.tar.gz release-image-
           fi

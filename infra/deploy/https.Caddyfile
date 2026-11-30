@@ -1,0 +1,14 @@
+{
+ admin off
+ persist_config off
+ acme_ca https://acme-v02.api.letsencrypt.org/directory
+}
+
+utas-studio.my.id {
+ encode zstd gzip
+ reverse_proxy 127.0.0.1:17431
+}
+
+www.utas-studio.my.id {
+ redir https://utas-studio.my.id{uri} permanent
+}

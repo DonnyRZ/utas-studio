@@ -1,8 +1,10 @@
 # Production deployment
 
 Utas Studio has one environment, `prod`, on VPS `202.155.17.2`. There is no
-staging branch or environment. Domain/DNS/HTTPS is a separate follow-up; until
-then every application and database listener is restricted to `127.0.0.1`.
+staging branch or environment. Public ingress uses `utas-studio.my.id`, with
+`www.utas-studio.my.id` redirecting to the primary HTTPS origin. An independent
+Caddy HTTPS edge proxies to the stable loopback gateway. Application slots and
+database listeners remain restricted to `127.0.0.1`.
 
 ## Release path
 
@@ -38,6 +40,9 @@ overlap during extraction. Expired/unavailable artifacts can use GHCR for that e
 every transport must match the expected image ID, revision and source before
 database or traffic mutation. A corrupt artifact or mismatched ID fails deployment.
 No image is rebuilt on the VPS. Configuration-only reruns reuse the local image.
+Archives use gzip level 6 to reduce bytes over the slow VPS route without adding
+another decompressor or skipping validation. Publishing removes the five downloaded
+parts and assembled archive on success or failure; these files are also gitignored.
 The deployment timeout is bounded at 45 minutes to allow an initial image transfer
 over this VPS's slow international route plus graceful worker shutdown. Health
 and migration timeouts remain short; this does not let an unhealthy app pass.
@@ -146,15 +151,40 @@ Linux deployment tests cover invalid/private config, immutable assets, real HTTP
 response bodies, migration/candidate/public failure and occupied-slot safety.
 Windows skips Linux-only shell/symlink tests; the required GitHub Linux job runs them.
 
-## Domain follow-up
+## HTTPS operations
 
-Do not set a fabricated `APP_URL` while DNS is pending. The production workflow
-works with loopback health checks and completes the private deployment first.
-Later, point the chosen domain to this VPS, configure the HTTPS reverse proxy to
-`127.0.0.1:17431`, and set Environment `prod` → variable `APP_URL` to that HTTPS
-origin. Future releases then also verify the real public site. No staging setup
-or pipeline rewrite is required. Public access controls must be discussed before
-exposing this currently unauthenticated local-workspace application.
+DNS: `utas-studio.my.id` A → `202.155.17.2`; `www.utas-studio.my.id` CNAME →
+`utas-studio.my.id`. Public ports 80/443 belong only to container `utas-prod-https`.
+HTTP redirects to HTTPS; the HTTPS `www` origin redirects to the primary origin.
+The application remains the existing unauthenticated workspace in demo mode;
+HTTPS does not add authentication or enable paid AI.
+
+Root installs `infra/deploy/https.Caddyfile` as `/etc/utas-studio/https/Caddyfile`
+and `https.compose.yaml` as `/etc/utas-studio/https/compose.yaml` (0644). Existing
+files must be reviewed and backed up before replacement. Certificate storage is
+`/var/lib/utas-studio/https/{data,config}`, owned by `utas-deploy`, mode 0700;
+do not print or remove its private keys. The Caddy container runs as that user,
+with a read-only root filesystem and only NET_BIND_SERVICE added. Its `/data`
+and `/config` mounts are persistent and writable. Automatic HTTPS obtains and
+renews public Let's Encrypt certificates without a separate Certbot cron.
+
+After creating those directories, validate before starting the independent edge:
+
+```sh
+export DEPLOY_UID=$(id -u utas-deploy) DEPLOY_GID=$(id -g utas-deploy)
+export HTTPS_CONFIG_DIR=/etc/utas-studio/https
+export HTTPS_DATA_DIR=/var/lib/utas-studio/https
+docker compose -p utas-prod-https -f "$HTTPS_CONFIG_DIR/compose.yaml" run --rm --no-deps https caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+docker compose -p utas-prod-https -f "$HTTPS_CONFIG_DIR/compose.yaml" up -d --no-build
+```
+
+The edge has `restart: unless-stopped`, and Docker is enabled at boot. Routine
+releases only switch the internal gateway route and leave this edge untouched.
+After both certificates validate, set Environment `prod` → variable `APP_URL`
+to `https://utas-studio.my.id`; subsequent releases must pass the public HTTPS
+revision/HTML/JS/CSS probe too. Never use curl `--insecure` to validate the site.
+If DNS is still propagating, prepare the edge but wait for valid public DNS and
+certificate issuance before declaring HTTPS ready or enabling the public probe.
 
 Implementation references: [Next standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output),
 [Docker installation on AlmaLinux](https://docs.docker.com/engine/install/almalinux/),

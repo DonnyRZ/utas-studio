@@ -7,7 +7,12 @@ umask 077
 [[ "$EXPECTED_IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 64
 [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == "$RELEASE_SHA" ]] || exit 65
 scratch=$(mktemp -d "$RUNNER_TEMP/utas-publish.XXXXXX")
-trap 'rm -rf -- "$scratch"' EXIT
+finish_publish() {
+  rm -rf -- "$scratch"
+  # Fixed artifact names in this checkout; never remove app data or backups.
+  rm -f -- release-image.tar.gz release-image-{0,1,2,3,4}.part
+}
+trap finish_publish EXIT
 export DOCKER_CONFIG="$scratch/docker"
 mkdir -m 700 "$DOCKER_CONFIG"
 current=$(docker image inspect "$APP_IMAGE" --format '{{.Id}}' 2>/dev/null || true)
