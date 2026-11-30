@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, chmodSync, rmSync, existsSync, symlinkSync, cpSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
@@ -28,12 +29,17 @@ test('only same-repository topic PRs enter main', () => {
   assert.ok(!validPullRequest({ ...pr, head: { ...pr.head, ref: 'main' } }, repository));
 });
 
-for (const scenario of ['local-cache', 'artifact-cache', 'registry', 'bad-artifact']) linux(`publisher verifies image before deployment: ${scenario}`, () => {
+for (const scenario of ['local-cache', 'artifact-cache', 'registry', 'bad-artifact', 'bad-archive']) linux(`publisher verifies image before deployment: ${scenario}`, () => {
   const root = fixture(); const bin = join(root, 'bin'); mkdirSync(bin);
   const imageId = 'sha256:' + 'c'.repeat(64); const log = join(root, 'commands');
   cpSync('infra/deploy', join(root, 'infra/deploy'), { recursive: true });
   if (scenario === 'local-cache') write(join(root, 'image-id'), imageId);
-  if (scenario.includes('artifact')) write(join(root, 'release-image.tar.gz'), gzipSync('fixture image archive'));
+  const archive = gzipSync('fixture image archive');
+  const checksum = createHash('sha256').update(archive).digest('hex');
+  if (scenario.includes('artifact') || scenario === 'bad-archive') {
+    for (let i=0;i<5;i++) write(join(root, `release-image-${i}.part`), archive.subarray(Math.floor(i*archive.length/5), Math.floor((i+1)*archive.length/5)));
+    if (scenario === 'bad-archive') write(join(root, 'release-image-2.part'), 'corrupt');
+  }
   write(join(bin, 'gh'), '#!/bin/bash\nprintf "%s\\n" "$RELEASE_SHA"\n', 0o700);
   write(join(bin, 'bash'), '#!/bin/bash\necho deploy >> "$LOG"\n', 0o700);
   write(join(bin, 'docker'), `#!/bin/bash
@@ -49,12 +55,13 @@ esac
     const result = spawnSync('/bin/bash', [resolve('infra/deploy/publish.sh')], { cwd: root, encoding: 'utf8', env: {
       ...process.env, PATH: bin + ':' + process.env.PATH, UTAS_DEPLOY_ROOT: root, RUNNER_TEMP: root,
       SCENARIO: scenario, LOG: log, EXPECTED_IMAGE_ID: imageId, RELEASE_SHA: sha, GITHUB_SHA: sha,
+      EXPECTED_ARCHIVE_SHA256: checksum,
       APP_IMAGE: `ghcr.io/donnyrz/utas-studio:prod-sha-${sha}-3-1`, GITHUB_REPOSITORY: repository,
       GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push', GH_TOKEN: 'fixture', GITHUB_ACTOR: 'fixture',
     } });
-    assert.equal(result.status, scenario === 'bad-artifact' ? 65 : 0, result.stderr);
+    assert.equal(result.status, scenario === 'bad-artifact' ? 65 : scenario === 'bad-archive' ? 1 : 0, result.stderr);
     const commands = readFileSync(log, 'utf8').split('\n');
-    assert.equal(commands.includes('deploy'), scenario !== 'bad-artifact');
+    assert.equal(commands.includes('deploy'), !['bad-artifact','bad-archive'].includes(scenario));
     assert.equal(commands.includes('pull'), scenario === 'registry');
     assert.equal(commands.includes('load'), scenario.includes('artifact'));
   } finally { rmSync(root, { recursive: true, force: true }); }

@@ -12,7 +12,11 @@ export DOCKER_CONFIG="$scratch/docker"
 mkdir -m 700 "$DOCKER_CONFIG"
 current=$(docker image inspect "$APP_IMAGE" --format '{{.Id}}' 2>/dev/null || true)
 if [[ "$current" != "$EXPECTED_IMAGE_ID" ]]; then
-  if [[ -s release-image.tar.gz ]]; then
+  available=true
+  for part in 0 1 2 3 4; do [[ -f "release-image-$part.part" ]] || available=false; done
+  if $available; then
+    source infra/deploy/image-cache.sh
+    assemble_image "$EXPECTED_ARCHIVE_SHA256"
     gzip -dc release-image.tar.gz | docker load
   else
     echo 'Artifact unavailable; retrieving the same verified image from GHCR.'
@@ -25,7 +29,7 @@ fi
 unset GH_TOKEN
 release="${UTAS_DEPLOY_ROOT:-/var/www/utas-studio/prod}/releases/$RELEASE_SHA"
 mkdir -p "$release"
-for file in compose.yaml database.compose.yaml gateway.compose.yaml deploy.sh config.sh gateway.sh probe.py cleanup.sh assets.py bootstrap-db.py; do
+for file in compose.yaml database.compose.yaml gateway.compose.yaml deploy.sh config.sh gateway.sh probe.py cleanup.sh assets.py bootstrap-db.py image-cache.sh; do
   install -m 600 "infra/deploy/$file" "$release/$file"
 done
 bash "$release/deploy.sh"

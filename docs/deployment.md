@@ -31,10 +31,16 @@ then every application and database listener is restricted to `127.0.0.1`.
 
 The VPS reuses an exact local image ID when available. Otherwise it preloads the
 tested image artifact from the same workflow run, avoiding slow GHCR blob transfer
-on this provider. Expired/unavailable artifacts can use GHCR for that exact image;
+on this provider. The archive is split into five distinct parts and downloaded in
+parallel through the official artifact action. Assembly requires the full archive
+SHA-256 from the checks job before Docker loads anything. Part filenames do not
+overlap during extraction. Expired/unavailable artifacts can use GHCR for that exact image;
 every transport must match the expected image ID, revision and source before
 database or traffic mutation. A corrupt artifact or mismatched ID fails deployment.
 No image is rebuilt on the VPS. Configuration-only reruns reuse the local image.
+The deployment timeout is bounded at 45 minutes to allow an initial image transfer
+over this VPS's slow international route plus graceful worker shutdown. Health
+and migration timeouts remain short; this does not let an unhealthy app pass.
 
 Only the verified current merge commit can publish/deploy. Superseded runs stop
 before replacement. GitHub concurrency never cancels a running deployment; a VPS
@@ -61,8 +67,9 @@ before replacement. GitHub concurrency never cancels a running deployment; a VPS
 Use `infra/deploy/*.env.example` as templates, generating separate random database
 passwords on the VPS. Never source these files as shell code, commit them, print
 them, or put secrets into job arguments/history. Every release checks ownership
-and group/other permission bits. Images and containers run as the image's `node`
+and group/other permission bits. Web/worker containers run as the image's `node`
 user, with read-only root filesystems, restricted capabilities and rotated logs.
+PostgreSQL uses its own service account and persistent data volume.
 
 Default ports:
 
