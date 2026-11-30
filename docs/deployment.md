@@ -96,6 +96,9 @@ deployment rerun so both new web and worker containers read the same new values.
 ## Blue-green, data safety and rollback
 
 The database stays running independently of application slots. Each release
+reuses a stable `infrastructure/database.compose.yaml`; changing that configuration
+requires planned database maintenance rather than silently recreating PostgreSQL.
+Each release
 first verifies the old gateway, creates a custom-format database backup and checks
 its archive, then runs migrations with bounded lock/statement timeouts. Migration
 failure leaves the active app untouched. Migrations must remain compatible with

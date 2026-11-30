@@ -52,7 +52,12 @@ trap 'exit 143' TERM
 # An occupied spare slot may contain a still-running job. Never recreate it automatically.
 [[ -z $(docker ps -q --filter "label=com.docker.compose.project=utas-prod-$slot") ]] || { echo 'Spare slot is busy.' >&2; exit 75; }
 if [[ -n "$old" ]]; then python3 "$ops/probe.py" "http://127.0.0.1:$GATEWAY_PORT" "$(cat "$site/active-commit")"; fi
-docker compose --env-file "$COMPOSE_ENV_FILE" -p utas-prod-database -f "$ops/database.compose.yaml" up -d --no-build --wait --wait-timeout 120
+mkdir -p "$site/infrastructure"
+database_compose="$site/infrastructure/database.compose.yaml"
+if [[ -f "$database_compose" ]]; then
+  cmp -s "$ops/database.compose.yaml" "$database_compose" || { echo 'Database config changed; planned maintenance required.' >&2; exit 78; }
+else install -m 600 "$ops/database.compose.yaml" "$database_compose"; fi
+docker compose --env-file "$COMPOSE_ENV_FILE" -p utas-prod-database -f "$database_compose" up -d --no-build --wait --wait-timeout 120
 python3 "$ops/bootstrap-db.py" "$RUNTIME_ENV_FILE" "$MIGRATE_ENV_FILE"
 mkdir -p "$site/backups"
 backup="$site/backups/$(date -u +%Y%m%dT%H%M%SZ)-$RELEASE_SHA.dump"

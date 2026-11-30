@@ -21,6 +21,25 @@ function fixture() {
   return root;
 }
 
+linux('Compose renders valid mount paths for gateway and application', () => {
+  const root = fixture();
+  try {
+    const env={...process.env, RUNTIME_ENV_FILE:join(root,'shared/api.env'), POSTGRES_ENV_FILE:join(root,'shared/postgres.env'),
+      APP_IMAGE:`ghcr.io/donnyrz/utas-studio:prod-sha-${sha}-1-1`, RELEASE_SHA:sha, APP_PORT:'17432',
+      GATEWAY_DIR:join(root,'gateway'), DEPLOY_UID:String(process.getuid()), DEPLOY_GID:String(process.getgid()), DATABASE_PORT:'15432'};
+    for(const file of ['compose.yaml','gateway.compose.yaml','database.compose.yaml']){
+      const result=spawnSync('docker',['compose','-p','utas-render','-f',`infra/deploy/${file}`,'config','--format','json'],{env,encoding:'utf8'});
+      assert.equal(result.status,0,result.stderr);
+      const config=JSON.parse(result.stdout);
+      for(const service of Object.values(config.services)){
+        for(const mount of service.tmpfs??[])assert.ok(mount.startsWith('/'),`Invalid tmpfs: ${mount}`);
+        for(const port of service.ports??[])assert.equal(port.host_ip,'127.0.0.1');
+      }
+      if(file==='gateway.compose.yaml')assert.deepEqual(config.services.gateway.tmpfs,['/tmp:rw,noexec,nosuid,size=16m']);
+    }
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
 test('only same-repository topic PRs enter main', () => {
   const pr = { base: { ref: 'main' }, head: { ref: 'ci/production-deployment', repo: { full_name: repository } } };
   assert.ok(validPullRequest(pr, repository));
@@ -123,13 +142,16 @@ for (const scenario of ['good', 'bad-health', 'empty-js', 'foreign-asset']) linu
   } finally { await new Promise(r => server.close(r)); }
 });
 
-for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'marker-failure', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
+for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'marker-failure', 'database-config-change', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
   const root = fixture(); const bin = join(root, 'bin'); mkdirSync(bin);
   const log = join(root, 'commands'); const ops = resolve('infra/deploy');
   mkdirSync(join(root, 'gateway/routes/green'), { recursive: true });
   symlinkSync('routes/green', join(root, 'gateway/current'));
   write(join(root, 'active-slot'), 'green'); write(join(root, 'active-commit'), old);
   write(join(root, 'active-image'), `ghcr.io/donnyrz/utas-studio:prod-sha-${old}-1-1`);
+  if (scenario === 'database-config-change') {
+    mkdirSync(join(root,'infrastructure')); write(join(root,'infrastructure/database.compose.yaml'),'different database configuration');
+  }
   write(join(bin, 'docker'), `#!/bin/bash
 printf '%s\\n' "$*" >> "$LOG"
 case "$1" in
