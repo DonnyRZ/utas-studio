@@ -26,8 +26,9 @@ linux('Compose renders valid mount paths for gateway and application', () => {
   try {
     const env={...process.env, RUNTIME_ENV_FILE:join(root,'shared/api.env'), POSTGRES_ENV_FILE:join(root,'shared/postgres.env'),
       APP_IMAGE:`ghcr.io/donnyrz/utas-studio:prod-sha-${sha}-1-1`, RELEASE_SHA:sha, APP_PORT:'17432',
-      GATEWAY_DIR:join(root,'gateway'), DEPLOY_UID:String(process.getuid()), DEPLOY_GID:String(process.getgid()), DATABASE_PORT:'15432'};
-    for(const file of ['compose.yaml','gateway.compose.yaml','database.compose.yaml']){
+      GATEWAY_DIR:join(root,'gateway'), DEPLOY_UID:String(process.getuid()), DEPLOY_GID:String(process.getgid()), DATABASE_PORT:'15432',
+      HTTPS_CONFIG_DIR:join(root,'https'),HTTPS_DATA_DIR:join(root,'https-state')};
+    for(const file of ['compose.yaml','gateway.compose.yaml','database.compose.yaml','https.compose.yaml']){
       const result=spawnSync('docker',['compose','-p','utas-render','-f',`infra/deploy/${file}`,'config','--format','json'],{env,encoding:'utf8'});
       assert.equal(result.status,0,result.stderr);
       const config=JSON.parse(result.stdout);
@@ -39,6 +40,14 @@ linux('Compose renders valid mount paths for gateway and application', () => {
         assert.deepEqual(config.services.gateway.tmpfs,['/tmp:rw,noexec,nosuid,size=16m']);
         assert.deepEqual(config.services.gateway.cap_add,['NET_BIND_SERVICE']);
         assert.deepEqual(config.services.gateway.cap_drop,['ALL']);
+      }
+      if(file==='https.compose.yaml'){
+        const edge=config.services.https;
+        assert.equal(edge.user,`${process.getuid()}:${process.getgid()}`);
+        assert.equal(edge.restart,'unless-stopped');
+        assert.equal(edge.network_mode,'host');
+        for(const target of ['/data','/config'])assert.ok(edge.volumes.some(v=>v.target===target&&!v.read_only));
+        assert.ok(edge.volumes.some(v=>v.target==='/etc/caddy/Caddyfile'&&v.read_only));
       }
     }
   } finally { rmSync(root,{recursive:true,force:true}); }
@@ -87,7 +96,36 @@ esac
     assert.equal(commands.includes('deploy'), !['bad-artifact','bad-archive'].includes(scenario));
     assert.equal(commands.includes('pull'), scenario === 'registry');
     assert.equal(commands.includes('load'), scenario.includes('artifact'));
+    assert.equal(existsSync(join(root,'release-image.tar.gz')),false);
+    for(let i=0;i<5;i++)assert.equal(existsSync(join(root,`release-image-${i}.part`)),false);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+for(const invalid of [false,true])linux(`image cleanup protects active, rollback, container-used and foreign images: invalid marker=${invalid}`,()=>{
+  const root=fixture(),bin=join(root,'bin');mkdirSync(bin);
+  const tag=n=>`ghcr.io/donnyrz/utas-studio:prod-sha-${String(n).repeat(40)}-1-1`;
+  write(join(root,'active-image'),invalid?'untrusted/image:latest':tag(1));
+  write(join(root,'rollback-image'),tag(2));
+  const log=join(root,'removed');write(log,'');
+  write(join(bin,'docker'),`#!/bin/bash
+case "$1 $2" in
+ 'ps -aq') echo container;;
+ 'inspect --format') echo sha256:used;;
+ 'image ls') printf '%s\\n' ${[1,2,3,4,5].map(tag).join(' ')};;
+ 'image inspect')
+   if [[ "$*" == *'{{.Id}}'* ]]; then
+     if [[ "$3" == *'${String(4).repeat(40)}'* ]]; then echo sha256:used; else echo sha256:unused; fi
+   elif [[ "$3" == *'${String(5).repeat(40)}'* ]]; then echo https://github.com/other/repository
+   else echo https://github.com/DonnyRZ/utas-studio; fi;;
+ 'image rm') echo "$3" >> "$LOG";;
+ *) exit 91;;
+esac
+`,0o700);
+  try{
+    const result=spawnSync('/bin/bash',['infra/deploy/cleanup.sh'],{encoding:'utf8',env:{...process.env,PATH:bin+':'+process.env.PATH,UTAS_DEPLOY_ROOT:root,LOG:log}});
+    assert.equal(result.status,invalid?65:0,result.stderr);
+    assert.deepEqual(readFileSync(log,'utf8').trim().split('\n').filter(Boolean),invalid?[]:[tag(3)]);
+  }finally{rmSync(root,{recursive:true,force:true});}
 });
 test('direct pushes, unmerged PRs and mismatched commits cannot release', () => {
   const pr = { base: { ref: 'main' }, head: { ref: 'fix/example', repo: { full_name: repository } }, merged_at: 'now', merge_commit_sha: sha };

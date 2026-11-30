@@ -30,6 +30,11 @@ ops=$(pwd)/infra/deploy
 export GATEWAY_DIR="$scratch/gateway" GATEWAY_PORT=17831 BLUE_PORT=17832 GREEN_PORT=17833 DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g)
 source infra/deploy/gateway.sh
 prepare_gateway
+mkdir -p "$scratch/https" "$scratch/https-state/data" "$scratch/https-state/config"
+cp infra/deploy/https.Caddyfile "$scratch/https/Caddyfile"
+HTTPS_CONFIG_DIR="$scratch/https" HTTPS_DATA_DIR="$scratch/https-state" \
+  docker compose -p utas-https-validation -f infra/deploy/https.compose.yaml run --rm --no-deps \
+    https caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 docker cp "$web:/app/.next/static/." "$GATEWAY_DIR/assets/_next/static/"
 set_route blue
 docker compose -p utas-gateway-smoke -f infra/deploy/gateway.compose.yaml up -d --no-build
