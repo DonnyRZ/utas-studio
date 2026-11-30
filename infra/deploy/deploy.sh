@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+ops=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$ops/config.sh"
+[[ "$APP_IMAGE" =~ ^ghcr.io/donnyrz/utas-studio:prod-sha-([a-f0-9]{40})-[0-9]+-[0-9]+$ ]] || exit 64
+[[ "${BASH_REMATCH[1]}" == "$RELEASE_SHA" && "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 64
+[[ "$EXPECTED_IMAGE_ID" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 64
+[[ $(docker image inspect "$APP_IMAGE" --format '{{.Id}}') == "$EXPECTED_IMAGE_ID" ]] || exit 65
+[[ $(docker image inspect "$APP_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') == "$RELEASE_SHA" ]] || exit 65
+[[ $(docker image inspect "$APP_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.source"}}') == https://github.com/DonnyRZ/utas-studio ]] || exit 65
+exec 9>"$site/deploy.lock"; flock -n 9 || exit 75
+scratch=$(mktemp -d "$site/.deploy.XXXXXX")
+export APP_IMAGE RELEASE_SHA GATEWAY_DIR="$site/gateway" DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g)
+source "$ops/gateway.sh"
+old=''; slot=blue; switched=false; committed=false; started=false
+if [[ -f "$site/active-slot" ]]; then
+  old=$(cat "$site/active-slot"); [[ "$old" =~ ^(blue|green)$ ]] || exit 65
+  [[ "$old" != blue ]] || slot=green
+fi
+export APP_PORT=$(port_for "$slot")
+compose=(docker compose --env-file "$COMPOSE_ENV_FILE" -p "utas-prod-$slot" -f "$ops/compose.yaml")
+finish() {
+  code=$?; trap - EXIT
+  if (( code != 0 )) && ! $committed; then
+    if $switched; then
+      if [[ -n "$old" ]]; then set_route "$old" || { echo 'Route restoration failed; preserve both slots.' >&2; started=false; }
+      else rm -f "$GATEWAY_DIR/current"; fi
+    fi
+    if $started; then "${compose[@]}" stop --timeout 330 >/dev/null || true; "${compose[@]}" rm -f >/dev/null || true; fi
+  fi
+  rm -rf -- "$scratch"
+  bash "$ops/cleanup.sh" || echo 'Scoped image cleanup deferred.' >&2
+  if $committed; then python3 "$ops/assets.py" cleanup "$site" || echo 'Asset cleanup deferred safely.' >&2; fi
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# An occupied spare slot may contain a still-running job. Never recreate it automatically.
+[[ -z $(docker ps -q --filter "label=com.docker.compose.project=utas-prod-$slot") ]] || { echo 'Spare slot is busy.' >&2; exit 75; }
+if [[ -n "$old" ]]; then python3 "$ops/probe.py" "http://127.0.0.1:$GATEWAY_PORT" "$(cat "$site/active-commit")"; fi
+docker compose --env-file "$COMPOSE_ENV_FILE" -p utas-prod-database -f "$ops/database.compose.yaml" up -d --no-build --wait --wait-timeout 120
+mkdir -p "$site/backups"
+backup="$site/backups/$(date -u +%Y%m%dT%H%M%SZ)-$RELEASE_SHA.dump"
+docker exec utas-prod-postgres pg_dump -U utas_admin -d utas_studio --format=custom > "$backup.tmp"
+docker exec -i utas-prod-postgres pg_restore --list < "$backup.tmp" >/dev/null
+mv "$backup.tmp" "$backup"
+# Migration failures retain the active release and its database backup. Never auto-restore a live DB.
+docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+  --cap-drop ALL --security-opt no-new-privileges --env-file "$MIGRATE_ENV_FILE" \
+  --env 'PGOPTIONS=-c lock_timeout=5000 -c statement_timeout=120000' "$APP_IMAGE" node ops/migrate.mjs
+prepare_gateway
+started=true
+"${compose[@]}" up -d --no-build --wait --wait-timeout 120
+python3 "$ops/probe.py" "http://127.0.0.1:$APP_PORT" "$RELEASE_SHA"
+web=$("${compose[@]}" ps -q web)
+mkdir -p "$scratch/static"
+docker cp "$web:/app/.next/static/." "$scratch/static/"
+python3 "$ops/assets.py" record "$site" "$RELEASE_SHA" "$scratch/static"
+switched=true; set_route "$slot"
+docker compose --env-file "$COMPOSE_ENV_FILE" -p utas-prod-gateway -f "$ops/gateway.compose.yaml" up -d --no-build
+python3 "$ops/probe.py" "http://127.0.0.1:$GATEWAY_PORT" "$RELEASE_SHA"
+if [[ -n ${PUBLIC_APP_URL:-} ]]; then python3 "$ops/probe.py" "$PUBLIC_APP_URL" "$RELEASE_SHA"; fi
+if [[ -f "$site/active-image" ]]; then
+  cp "$site/active-image" "$site/rollback-image"; cp "$site/active-commit" "$site/rollback-commit"
+fi
+printf '%s\n' "$APP_IMAGE" > "$site/active-image.next"; mv "$site/active-image.next" "$site/active-image"
+printf '%s\n' "$RELEASE_SHA" > "$site/active-commit"
+printf '%s\n' "$slot" > "$site/active-slot"
+committed=true
+if [[ -n "$old" ]]; then
+  docker compose --env-file "$COMPOSE_ENV_FILE" -p "utas-prod-$old" -f "$ops/compose.yaml" stop --timeout 330
+  docker compose --env-file "$COMPOSE_ENV_FILE" -p "utas-prod-$old" -f "$ops/compose.yaml" rm -f
+fi
+echo "Production ready: revision=$RELEASE_SHA slot=$slot (domain routing is optional and separately configured)."

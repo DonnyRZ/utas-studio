@@ -1,0 +1,109 @@
+name: Utas Studio CI/CD
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: checks-${{ github.ref }}
+      cancel-in-progress: true
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: utas
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: utas_test
+        ports: ['127.0.0.1:54326:5432']
+        options: >-
+          --health-cmd "pg_isready -U utas -d utas_test"
+          --health-interval 5s --health-retries 15
+    env:
+      DATABASE_URL: postgresql://utas@127.0.0.1:54326/utas_test
+      UTAS_TEST_DATABASE_URL: postgresql://utas@127.0.0.1:54326/utas_test
+      UTAS_MODE: demo
+      OPENAI_API_KEY: ''
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      image_id: ${{ steps.image.outputs.image_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: {node-version: 24, cache: npm}
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:migrate
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:deployment
+      - run: npm run build
+      - name: Assemble the already-built runtime
+        run: |
+          npm prune --omit=dev --no-audit --no-fund
+          npm run package:runtime
+      - name: Build and smoke-test the image once
+        id: image
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:prod-sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" .
+          bash infra/deploy/smoke.sh "$image" "$GITHUB_SHA"
+          printf 'image=%s\nimage_id=%s\n' "$image" "$(docker image inspect "$image" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then docker save "$image" | gzip -1 > release-image.tar.gz; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push'
+        with: {name: 'release-image-${{ github.sha }}', path: release-image.tar.gz, retention-days: 1, compression-level: 0, if-no-files-found: error}
+  package:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: read, pull-requests: read, packages: write}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Verify merged PR and current main
+        env: {GH_TOKEN: '${{ github.token }}', RELEASE_SHA: '${{ github.sha }}'}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" > "$RUNNER_TEMP/release-prs.json"
+          GITHUB_EVENT_PATH="$RUNNER_TEMP/release-prs.json" node scripts/branch-policy.mjs release
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == "$GITHUB_SHA" ]]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: 'release-image-${{ github.sha }}'}
+      - name: Publish the exact tested image
+        env: {GH_TOKEN: '${{ github.token }}', APP_IMAGE: '${{ needs.checks.outputs.image }}', EXPECTED_IMAGE_ID: '${{ needs.checks.outputs.image_id }}'}
+        run: |
+          set -euo pipefail
+          gzip -dc release-image.tar.gz | docker load
+          [[ $(docker image inspect "$APP_IMAGE" --format '{{.Id}}') == "$EXPECTED_IMAGE_ID" ]]
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          docker push "$APP_IMAGE"
+  deploy:
+    needs: [checks, package]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64, utas-studio-deploy]
+    environment: prod
+    timeout-minutes: 20
+    concurrency: {group: deploy-prod, cancel-in-progress: false}
+    permissions: {contents: read, packages: read}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '${{ github.sha }}', persist-credentials: false}
+      - name: Deploy verified production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_IMAGE: ${{ needs.checks.outputs.image }}
+          EXPECTED_IMAGE_ID: ${{ needs.checks.outputs.image_id }}
+          RELEASE_SHA: ${{ github.sha }}
+          PUBLIC_APP_URL: ${{ vars.APP_URL }}
+        run: bash infra/deploy/publish.sh

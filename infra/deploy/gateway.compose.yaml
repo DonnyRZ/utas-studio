@@ -1,0 +1,17 @@
+services:
+  gateway:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    container_name: utas-prod-gateway
+    user: '${DEPLOY_UID:?}:${DEPLOY_GID:?}'
+    command: [caddy, run, --config, /etc/utas/Caddyfile, --adapter, caddyfile]
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 64m
+    tmpfs: [/tmp:rw,noexec,nosuid,size=16m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes: ['${GATEWAY_DIR:?}:/etc/utas:ro']
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}

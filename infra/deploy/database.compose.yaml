@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    container_name: utas-prod-postgres
+    env_file: ${POSTGRES_ENV_FILE:?Private PostgreSQL env required}
+    ports: ['127.0.0.1:${DATABASE_PORT:?Database port required}:5432']
+    volumes: [utas-prod-postgres:/var/lib/postgresql/data]
+    restart: unless-stopped
+    mem_limit: 512m
+    command: [postgres, -c, shared_buffers=64MB, -c, work_mem=2MB, -c, max_connections=80]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}
+volumes:
+  utas-prod-postgres:
+    name: utas-prod-postgres
