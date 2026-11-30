@@ -29,6 +29,13 @@ then every application and database listener is restricted to `127.0.0.1`.
    restricted to `main`, and the automatic `GITHUB_TOKEN`. The runner's account is
    `utas-deploy`, not root. No persistent PAT or workflow SSH key is needed.
 
+The VPS reuses an exact local image ID when available. Otherwise it preloads the
+tested image artifact from the same workflow run, avoiding slow GHCR blob transfer
+on this provider. Expired/unavailable artifacts can use GHCR for that exact image;
+every transport must match the expected image ID, revision and source before
+database or traffic mutation. A corrupt artifact or mismatched ID fails deployment.
+No image is rebuilt on the VPS. Configuration-only reruns reuse the local image.
+
 Only the verified current merge commit can publish/deploy. Superseded runs stop
 before replacement. GitHub concurrency never cancels a running deployment; a VPS
 `flock` also serializes mutation. Required checks and protections are not bypassed.

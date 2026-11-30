@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, chmodSync, rmSync, existsSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, chmodSync, rmSync, existsSync, symlinkSync, cpSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
@@ -25,6 +26,38 @@ test('only same-repository topic PRs enter main', () => {
   assert.ok(!validPullRequest({ ...pr, base: { ref: 'develop' } }, repository));
   assert.ok(!validPullRequest({ ...pr, head: { ...pr.head, repo: { full_name: 'external/fork' } } }, repository));
   assert.ok(!validPullRequest({ ...pr, head: { ...pr.head, ref: 'main' } }, repository));
+});
+
+for (const scenario of ['local-cache', 'artifact-cache', 'registry', 'bad-artifact']) linux(`publisher verifies image before deployment: ${scenario}`, () => {
+  const root = fixture(); const bin = join(root, 'bin'); mkdirSync(bin);
+  const imageId = 'sha256:' + 'c'.repeat(64); const log = join(root, 'commands');
+  cpSync('infra/deploy', join(root, 'infra/deploy'), { recursive: true });
+  if (scenario === 'local-cache') write(join(root, 'image-id'), imageId);
+  if (scenario.includes('artifact')) write(join(root, 'release-image.tar.gz'), gzipSync('fixture image archive'));
+  write(join(bin, 'gh'), '#!/bin/bash\nprintf "%s\\n" "$RELEASE_SHA"\n', 0o700);
+  write(join(bin, 'bash'), '#!/bin/bash\necho deploy >> "$LOG"\n', 0o700);
+  write(join(bin, 'docker'), `#!/bin/bash
+echo "$1" >> "$LOG"
+case "$1" in
+ image) [[ -f "$UTAS_DEPLOY_ROOT/image-id" ]] || exit 1; cat "$UTAS_DEPLOY_ROOT/image-id";;
+ load) cat >/dev/null; if [[ "$SCENARIO" == bad-artifact ]]; then echo wrong > "$UTAS_DEPLOY_ROOT/image-id"; else echo "$EXPECTED_IMAGE_ID" > "$UTAS_DEPLOY_ROOT/image-id"; fi;;
+ login) cat >/dev/null;;
+ pull) echo "$EXPECTED_IMAGE_ID" > "$UTAS_DEPLOY_ROOT/image-id";;
+esac
+`, 0o700);
+  try {
+    const result = spawnSync('/bin/bash', [resolve('infra/deploy/publish.sh')], { cwd: root, encoding: 'utf8', env: {
+      ...process.env, PATH: bin + ':' + process.env.PATH, UTAS_DEPLOY_ROOT: root, RUNNER_TEMP: root,
+      SCENARIO: scenario, LOG: log, EXPECTED_IMAGE_ID: imageId, RELEASE_SHA: sha, GITHUB_SHA: sha,
+      APP_IMAGE: `ghcr.io/donnyrz/utas-studio:prod-sha-${sha}-3-1`, GITHUB_REPOSITORY: repository,
+      GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push', GH_TOKEN: 'fixture', GITHUB_ACTOR: 'fixture',
+    } });
+    assert.equal(result.status, scenario === 'bad-artifact' ? 65 : 0, result.stderr);
+    const commands = readFileSync(log, 'utf8').split('\n');
+    assert.equal(commands.includes('deploy'), scenario !== 'bad-artifact');
+    assert.equal(commands.includes('pull'), scenario === 'registry');
+    assert.equal(commands.includes('load'), scenario.includes('artifact'));
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
 test('direct pushes, unmerged PRs and mismatched commits cannot release', () => {
   const pr = { base: { ref: 'main' }, head: { ref: 'fix/example', repo: { full_name: repository } }, merged_at: 'now', merge_commit_sha: sha };
