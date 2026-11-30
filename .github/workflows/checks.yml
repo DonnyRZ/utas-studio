@@ -120,7 +120,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, Linux, X64, utas-studio-deploy]
     environment: prod
-    timeout-minutes: 20
+    timeout-minutes: 45
     concurrency: {group: deploy-prod, cancel-in-progress: false}
     permissions: {contents: read, packages: read}
     steps:
