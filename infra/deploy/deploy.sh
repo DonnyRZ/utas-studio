@@ -14,6 +14,10 @@ scratch=$(mktemp -d "$site/.deploy.XXXXXX")
 export APP_IMAGE RELEASE_SHA GATEWAY_DIR="$site/gateway" DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g)
 source "$ops/gateway.sh"
 old=''; slot=blue; switched=false; committed=false; started=false
+markers=(active-image active-commit active-slot rollback-image rollback-commit)
+for marker in "${markers[@]}"; do
+  [[ ! -f "$site/$marker" ]] || cp "$site/$marker" "$scratch/$marker"
+done
 if [[ -f "$site/active-slot" ]]; then
   old=$(cat "$site/active-slot"); [[ "$old" =~ ^(blue|green)$ ]] || exit 65
   [[ "$old" != blue ]] || slot=green
@@ -23,9 +27,17 @@ compose=(docker compose --env-file "$COMPOSE_ENV_FILE" -p "utas-prod-$slot" -f "
 finish() {
   code=$?; trap - EXIT
   if (( code != 0 )) && ! $committed; then
+    safe=true
     if $switched; then
-      if [[ -n "$old" ]]; then set_route "$old" || { echo 'Route restoration failed; preserve both slots.' >&2; started=false; }
+      if [[ -n "$old" ]]; then set_route "$old" || { echo 'Route restoration failed; preserve both slots.' >&2; started=false; safe=false; }
       else rm -f "$GATEWAY_DIR/current"; fi
+    fi
+    if $safe; then
+      for marker in "${markers[@]}"; do
+        if [[ -f "$scratch/$marker" ]]; then mv -f "$scratch/$marker" "$site/$marker"
+        else rm -f -- "$site/$marker"; fi
+        rm -f -- "$site/$marker.next"
+      done
     fi
     if $started; then "${compose[@]}" stop --timeout 330 >/dev/null || true; "${compose[@]}" rm -f >/dev/null || true; fi
   fi
@@ -67,8 +79,8 @@ if [[ -f "$site/active-image" ]]; then
   cp "$site/active-image" "$site/rollback-image"; cp "$site/active-commit" "$site/rollback-commit"
 fi
 printf '%s\n' "$APP_IMAGE" > "$site/active-image.next"; mv "$site/active-image.next" "$site/active-image"
-printf '%s\n' "$RELEASE_SHA" > "$site/active-commit"
-printf '%s\n' "$slot" > "$site/active-slot"
+printf '%s\n' "$RELEASE_SHA" > "$site/active-commit.next"; mv "$site/active-commit.next" "$site/active-commit"
+printf '%s\n' "$slot" > "$site/active-slot.next"; mv "$site/active-slot.next" "$site/active-slot"
 committed=true
 if [[ -n "$old" ]]; then
   docker compose --env-file "$COMPOSE_ENV_FILE" -p "utas-prod-$old" -f "$ops/compose.yaml" stop --timeout 330
