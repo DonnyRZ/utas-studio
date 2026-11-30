@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 port_for() { [[ "$1" == blue ]] && printf '%s' "$BLUE_PORT" || printf '%s' "$GREEN_PORT"; }
+wait_gateway() {
+  local attempt
+  for attempt in {1..30}; do
+    if curl --fail --silent --max-time 2 "http://127.0.0.1:$GATEWAY_PORT/api/health" >/dev/null; then return 0; fi
+    sleep 1
+  done
+  echo 'Gateway did not become ready within bounded startup attempts.' >&2
+  return 69
+}
 set_route() {
   [[ "$1" =~ ^(blue|green)$ ]] || return 64
   ln -sfn "routes/$1" "$GATEWAY_DIR/current.next"
