@@ -35,7 +35,11 @@ linux('Compose renders valid mount paths for gateway and application', () => {
         for(const mount of service.tmpfs??[])assert.ok(mount.startsWith('/'),`Invalid tmpfs: ${mount}`);
         for(const port of service.ports??[])assert.equal(port.host_ip,'127.0.0.1');
       }
-      if(file==='gateway.compose.yaml')assert.deepEqual(config.services.gateway.tmpfs,['/tmp:rw,noexec,nosuid,size=16m']);
+      if(file==='gateway.compose.yaml'){
+        assert.deepEqual(config.services.gateway.tmpfs,['/tmp:rw,noexec,nosuid,size=16m']);
+        assert.deepEqual(config.services.gateway.cap_add,['NET_BIND_SERVICE']);
+        assert.deepEqual(config.services.gateway.cap_drop,['ALL']);
+      }
     }
   } finally { rmSync(root,{recursive:true,force:true}); }
 });

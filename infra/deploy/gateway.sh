@@ -36,4 +36,6 @@ EOF
   if [[ -f "$GATEWAY_DIR/Caddyfile" ]]; then
     cmp -s "$scratch/Caddyfile" "$GATEWAY_DIR/Caddyfile" || { echo 'Gateway config changed; planned gateway maintenance required.' >&2; return 78; }
   else install -m 600 "$scratch/Caddyfile" "$GATEWAY_DIR/Caddyfile"; fi
+  docker compose -p utas-gateway-validation -f "$ops/gateway.compose.yaml" run --rm --no-deps \
+    gateway caddy validate --config /etc/utas/Caddyfile --adapter caddyfile
 }

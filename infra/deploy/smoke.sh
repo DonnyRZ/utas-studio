@@ -3,7 +3,14 @@ set -Eeuo pipefail
 image=${1:?Image required}
 revision=${2:?Revision required}
 web="utas-smoke-web-$GITHUB_RUN_ID"; worker="utas-smoke-worker-$GITHUB_RUN_ID"
-cleanup() { docker rm -f "$web" "$worker" utas-prod-gateway >/dev/null 2>&1 || true; }
+cleanup() {
+  code=$?
+  if (( code != 0 )); then
+    docker inspect utas-prod-gateway --format '{{json .State}}' 2>/dev/null || true
+    docker logs --tail 25 utas-prod-gateway 2>/dev/null || true
+  fi
+  docker rm -f "$web" "$worker" utas-prod-gateway >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
 common=(--network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --env-file "${SMOKE_RUNTIME_ENV:?Private smoke runtime configuration required}" --env UTAS_MODE=demo --env OPENAI_API_KEY= --cap-drop ALL --security-opt no-new-privileges)
 docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
@@ -19,6 +26,7 @@ $ready || { echo 'Web did not become ready.' >&2; exit 1; }
 python3 infra/deploy/probe.py http://127.0.0.1:17832 "$revision"
 docker exec "$worker" node ops/worker-health.mjs
 scratch=$(mktemp -d "$RUNNER_TEMP/utas-gateway-smoke.XXXXXX")
+ops=$(pwd)/infra/deploy
 export GATEWAY_DIR="$scratch/gateway" GATEWAY_PORT=17831 BLUE_PORT=17832 GREEN_PORT=17833 DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g)
 source infra/deploy/gateway.sh
 prepare_gateway
