@@ -34,6 +34,7 @@ jobs:
     outputs:
       image: ${{ steps.image.outputs.image }}
       image_id: ${{ steps.image.outputs.image_id }}
+      archive_sha256: ${{ steps.image.outputs.archive_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
@@ -65,10 +66,26 @@ jobs:
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" .
           bash infra/deploy/smoke.sh "$image" "$GITHUB_SHA"
           printf 'image=%s\nimage_id=%s\n' "$image" "$(docker image inspect "$image" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then docker save "$image" | gzip -1 > release-image.tar.gz; fi
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            docker save "$image" | gzip -1 > release-image.tar.gz
+            printf 'archive_sha256=%s\n' "$(sha256sum release-image.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            split -n 5 -d -a 1 --additional-suffix=.part release-image.tar.gz release-image-
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'push'
-        with: {name: 'release-image-${{ github.sha }}', path: release-image.tar.gz, retention-days: 1, compression-level: 0, if-no-files-found: error}
+        with: {name: 'release-image-${{ github.sha }}-part-0', path: release-image-0.part, retention-days: 1, compression-level: 0, if-no-files-found: error}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push'
+        with: {name: 'release-image-${{ github.sha }}-part-1', path: release-image-1.part, retention-days: 1, compression-level: 0, if-no-files-found: error}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push'
+        with: {name: 'release-image-${{ github.sha }}-part-2', path: release-image-2.part, retention-days: 1, compression-level: 0, if-no-files-found: error}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push'
+        with: {name: 'release-image-${{ github.sha }}-part-3', path: release-image-3.part, retention-days: 1, compression-level: 0, if-no-files-found: error}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push'
+        with: {name: 'release-image-${{ github.sha }}-part-4', path: release-image-4.part, retention-days: 1, compression-level: 0, if-no-files-found: error}
   package:
     needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -86,11 +103,13 @@ jobs:
           GITHUB_EVENT_PATH="$RUNNER_TEMP/release-prs.json" node scripts/branch-policy.mjs release
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == "$GITHUB_SHA" ]]
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with: {name: 'release-image-${{ github.sha }}'}
+        with: {pattern: 'release-image-${{ github.sha }}-part-*', merge-multiple: true}
       - name: Publish the exact tested image
-        env: {GH_TOKEN: '${{ github.token }}', APP_IMAGE: '${{ needs.checks.outputs.image }}', EXPECTED_IMAGE_ID: '${{ needs.checks.outputs.image_id }}'}
+        env: {GH_TOKEN: '${{ github.token }}', APP_IMAGE: '${{ needs.checks.outputs.image }}', EXPECTED_IMAGE_ID: '${{ needs.checks.outputs.image_id }}', EXPECTED_ARCHIVE_SHA256: '${{ needs.checks.outputs.archive_sha256 }}'}
         run: |
           set -euo pipefail
+          source infra/deploy/image-cache.sh
+          assemble_image "$EXPECTED_ARCHIVE_SHA256"
           gzip -dc release-image.tar.gz | docker load
           [[ $(docker image inspect "$APP_IMAGE" --format '{{.Id}}') == "$EXPECTED_IMAGE_ID" ]]
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -118,12 +137,13 @@ jobs:
         if: steps.local-image.outputs.present != 'true'
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with: {name: 'release-image-${{ github.sha }}'}
+        with: {pattern: 'release-image-${{ github.sha }}-part-*', merge-multiple: true}
       - name: Deploy verified production release
         env:
           GH_TOKEN: ${{ github.token }}
           APP_IMAGE: ${{ needs.checks.outputs.image }}
           EXPECTED_IMAGE_ID: ${{ needs.checks.outputs.image_id }}
+          EXPECTED_ARCHIVE_SHA256: ${{ needs.checks.outputs.archive_sha256 }}
           RELEASE_SHA: ${{ github.sha }}
           PUBLIC_APP_URL: ${{ vars.APP_URL }}
         run: bash infra/deploy/publish.sh

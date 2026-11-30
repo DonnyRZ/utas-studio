@@ -31,7 +31,10 @@ then every application and database listener is restricted to `127.0.0.1`.
 
 The VPS reuses an exact local image ID when available. Otherwise it preloads the
 tested image artifact from the same workflow run, avoiding slow GHCR blob transfer
-on this provider. Expired/unavailable artifacts can use GHCR for that exact image;
+on this provider. The archive is split into five distinct parts and downloaded in
+parallel through the official artifact action. Assembly requires the full archive
+SHA-256 from the checks job before Docker loads anything. Part filenames do not
+overlap during extraction. Expired/unavailable artifacts can use GHCR for that exact image;
 every transport must match the expected image ID, revision and source before
 database or traffic mutation. A corrupt artifact or mismatched ID fails deployment.
 No image is rebuilt on the VPS. Configuration-only reruns reuse the local image.
