@@ -146,7 +146,7 @@ for (const scenario of ['good', 'bad-health', 'empty-js', 'foreign-asset']) linu
   } finally { await new Promise(r => server.close(r)); }
 });
 
-for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'marker-failure', 'database-config-change', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
+for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'marker-failure', 'database-config-change', 'gateway-failure', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
   const root = fixture(); const bin = join(root, 'bin'); mkdirSync(bin);
   const log = join(root, 'commands'); const ops = resolve('infra/deploy');
   mkdirSync(join(root, 'gateway/routes/green'), { recursive: true });
@@ -189,6 +189,8 @@ if [[ "$SCENARIO" == marker-failure && "$destination" == "$UTAS_DEPLOY_ROOT/acti
 fi
 exec /usr/bin/mv "$@"
 `, 0o700);
+  write(join(bin,'curl'),'#!/bin/bash\n[[ "$SCENARIO" != gateway-failure ]]\n',0o700);
+  write(join(bin,'sleep'),'#!/bin/bash\nexit 0\n',0o700);
   try {
     const result = spawnSync('/bin/bash', [join(ops, 'deploy.sh')], { encoding: 'utf8', env: { ...process.env,
       PATH: bin + ':' + process.env.PATH, UTAS_DEPLOY_ROOT: root, SCENARIO: scenario, LOG: log,

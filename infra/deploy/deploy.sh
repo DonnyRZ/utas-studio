@@ -78,6 +78,7 @@ docker cp "$web:/app/.next/static/." "$scratch/static/"
 python3 "$ops/assets.py" record "$site" "$RELEASE_SHA" "$scratch/static"
 switched=true; set_route "$slot"
 docker compose --env-file "$COMPOSE_ENV_FILE" -p utas-prod-gateway -f "$ops/gateway.compose.yaml" up -d --no-build
+wait_gateway
 python3 "$ops/probe.py" "http://127.0.0.1:$GATEWAY_PORT" "$RELEASE_SHA"
 if [[ -n ${PUBLIC_APP_URL:-} ]]; then python3 "$ops/probe.py" "$PUBLIC_APP_URL" "$RELEASE_SHA"; fi
 if [[ -f "$site/active-image" ]]; then

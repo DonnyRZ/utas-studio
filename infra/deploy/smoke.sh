@@ -33,10 +33,7 @@ prepare_gateway
 docker cp "$web:/app/.next/static/." "$GATEWAY_DIR/assets/_next/static/"
 set_route blue
 docker compose -p utas-gateway-smoke -f infra/deploy/gateway.compose.yaml up -d --no-build
-for attempt in {1..15}; do
-  if curl -fsS --max-time 2 http://127.0.0.1:17831/api/health >/dev/null; then break; fi
-  sleep 1
-done
+wait_gateway
 python3 infra/deploy/probe.py http://127.0.0.1:17831 "$revision"
 node --input-type=module <<'JS'
 const base='http://127.0.0.1:17831/api';
