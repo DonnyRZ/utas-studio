@@ -15,4 +15,6 @@
 - Do not prescribe writing formulas, subject/action patterns, opening classes or quotas, required humor/punchlines, mandatory endings, or emoji/style rubrics in the generation path.
 - Check substantive relevance against the user's request using actual quoted evidence. Do not turn relevance review into a style test.
 - Keep technical validity and retry failed content while retaining accepted drafts. Similar opening syntax alone is not a rejection rule.
+- The owner explicitly prohibits colons (`:`), semicolons (`;`), and em dashes (`—`) in draft text. Instruct the writer and retry violations before saving; do not impose any additional writing formula.
+- Each batch has a persisted target of 1–25 drafts, selected by the user. Legacy batches and requests without a count default to 25. Completion and replacement must preserve that target.
 - The owner required a fresh 25-topic × 25-draft real-OpenAI evaluation after correcting the earlier constrained approach. Earlier constrained runs cannot count. Use the fresh `utas_free625_test` database and `test-results/free-draft-quality` reports; no PR until 625/625 new drafts pass and repository checks pass.

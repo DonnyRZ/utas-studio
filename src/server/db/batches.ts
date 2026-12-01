@@ -13,10 +13,10 @@ export async function getBatch(id: number) {
 }
 
 export async function readBatch(id: number) {
-  const { topic, versionId, profiles, createdAt, drafts: items } = await getBatch(id);
+  const { topic, targetCount, versionId, profiles, createdAt, drafts: items } = await getBatch(id);
   const latest = await pool.query<{ error: string }>(
     'SELECT error FROM studio_jobs WHERE batch_id=$1 ORDER BY created_at DESC LIMIT 1', [id]);
-  return { id, topic, versionId, profiles, createdAt, drafts: items.map(({ slot, text, profile, angle, device }) =>
+  return { id, topic, targetCount, versionId, profiles, createdAt, drafts: items.map(({ slot, text, profile, angle, device }) =>
     ({ slot, text, profile, angle, device })), lastError: latest.rows[0]?.error ?? null };
 }
 

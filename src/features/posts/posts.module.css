@@ -1,7 +1,10 @@
 .heading { margin: 5px 0 22px; }
 .spark { color: var(--blue); flex: 0 0 45px; }
 .composer { display: grid; grid-template-columns: minmax(0, 7fr) minmax(195px, 3fr); gap: clamp(14px, 2.5vw, 34px); }
-.fields { min-width: 0; display: grid; grid-template-rows: 1fr auto; gap: 15px; }
+.fields { min-width: 0; display: grid; gap: 15px; }
+.quantity { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: .95rem; font-weight: 750; }
+.quantity select { min-width: 74px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: white; color: var(--ink); font: inherit; }
+.quantity span { font-size: .8rem; font-weight: 500; }
 .fields textarea { min-height: clamp(220px, 29vw, 380px); padding: clamp(16px, 2.5vw, 25px); border-radius: 23px; font-size: clamp(1.08rem, 2vw, 1.35rem); }
 .topicLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .composeActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }

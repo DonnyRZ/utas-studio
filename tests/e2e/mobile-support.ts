@@ -8,7 +8,7 @@ export const studioState = (): Studio => ({
   history: [], running: null, analysis: null,
 });
 export const batchState = (count: number, id = 1): Batch => ({
-  id, topic, versionId: 0, profiles: [FREE_WRITING], createdAt: new Date().toISOString(),
+  id, topic, targetCount: 25, versionId: 0, profiles: [FREE_WRITING], createdAt: new Date().toISOString(),
   drafts: Array.from({ length: count }, (_, i) => ({
     slot: i + 1, profile: FREE_WRITING, angle: 'Lamaran kerja', device: '',
     text: i === 0 ? 'Lowongan junior minta tiga tahun pengalaman. Aku harus lulus dari mesin waktu juga.'

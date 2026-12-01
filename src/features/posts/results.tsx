@@ -5,7 +5,7 @@ import { Dialog, DialogActions } from '../../components/dialog';
 import { Icon, Spark } from '../../components/icons';
 import { TextEditor } from '../../components/text-editor';
 import { Button, Headline, JobStatus, Notice } from '../../components/ui';
-import { POST_LIMIT, TARGET, type Batch, type Draft, type Job } from '../../domain/types';
+import { POST_LIMIT, type Batch, type Draft, type Job } from '../../domain/types';
 import { FREE_WRITING } from '../../domain/free-writing';
 import { api } from '../studio/api';
 import { useStudio } from '../studio/provider';
@@ -20,7 +20,7 @@ export function Results({ batch, compose, openHistory }: { batch: Batch; compose
   const [copied, setCopied] = useState<number | null>(null);
   const running = job?.batchId === batch.id ? job : null;
   const count = batch.drafts.length;
-  const remaining = TARGET - count;
+  const remaining = batch.targetCount - count;
   const generating = running?.kind === 'generate' ? running : null;
 
   useEffect(() => {
@@ -55,8 +55,8 @@ export function Results({ batch, compose, openHistory }: { batch: Batch; compose
           <Button tone="ghost" className={styles.desktopNew} onClick={compose}>Topik baru</Button>
           <Button tone="ghost" className={styles.desktopHistory} icon="history" onClick={openHistory}>Riwayat</Button>
         </div>
-        <div className="row"><Headline id="results-heading">{count === TARGET ? '25 draf siap'
-          : count ? `${count} dari 25 draf siap` : running ? 'Sedang membuat draf' : 'Draf belum siap'}</Headline>
+        <div className="row"><Headline id="results-heading">{count === batch.targetCount ? `${count} draf siap`
+          : count ? `${count} dari ${batch.targetCount} draf siap` : running ? 'Sedang membuat draf' : 'Draf belum siap'}</Headline>
           <Spark className={styles.spark} /></div>
         {!!count && studio?.mode === 'live' && <div><span className="chip"><Icon name="check" /> Diperiksa saat dibuat</span></div>}
       </div>

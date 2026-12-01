@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Blueprint, Example, Job, Version } from '../../domain/types';
+import { TARGET, type Blueprint, type Example, type Job, type Version } from '../../domain/types';
 import { mode } from '../config';
 import { Problem } from '../errors';
 import { pool } from './client';
@@ -26,7 +26,7 @@ export async function latestJob(filter: 'running' | 'analysis') {
 
 type QueueOptions = {
   kind: Job['kind']; batchId?: number; slot?: number; input?: JobInput;
-  create?: { topic: string; version: Version; profiles: string[] };
+  create?: { topic: string; count?: number; version: Version; profiles: string[] };
 };
 export async function enqueue(options: QueueOptions) {
   const { kind, slot, input, create } = options;
@@ -36,15 +36,17 @@ export async function enqueue(options: QueueOptions) {
     await client.query('BEGIN');
     let batchId = options.batchId ?? null;
     if (create) {
-      const { topic, version, profiles } = create;
+      const { topic, count = TARGET, version, profiles } = create;
+      if (!Number.isInteger(count) || count < 1 || count > TARGET) throw new Problem(400, 'Jumlah utas harus 1 sampai 25.');
       const { rows: [batch] } = await client.query<{ id: number }>(
-        'INSERT INTO batches(topic,mode,version_id,profiles,blueprint) VALUES ($1,$2,$3,$4,$5) RETURNING id',
-        [topic, mode, version.id, JSON.stringify(profiles), JSON.stringify(version.blueprint)]);
+        'INSERT INTO batches(topic,mode,version_id,profiles,blueprint,target_count) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+        [topic, mode, version.id, JSON.stringify(profiles), JSON.stringify(version.blueprint), count]);
       batchId = batch.id;
     }
     if (batchId && !create) {
-      await client.query('SELECT 1 FROM batches WHERE id=$1 FOR UPDATE', [batchId]);
-      if (kind === 'generate' && (await client.query('SELECT 1 FROM drafts WHERE batch_id=$1', [batchId])).rowCount === 25) {
+      const { rows: [batch] } = await client.query<{ target_count: number }>('SELECT target_count FROM batches WHERE id=$1 AND mode=$2 FOR UPDATE', [batchId, mode]);
+      if (!batch) throw new Problem(404, 'Batch tidak ditemukan.');
+      if (kind === 'generate' && (await client.query('SELECT 1 FROM drafts WHERE batch_id=$1', [batchId])).rowCount! >= batch.target_count) {
         throw new Problem(409, 'Batch sudah lengkap.');
       }
     }

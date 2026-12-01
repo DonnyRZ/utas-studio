@@ -36,12 +36,14 @@ Untuk menjalankan build produksi lokal, gunakan `npm run build` lalu `npm start`
 
 ## Menggunakan aplikasi
 
-1. Di **Buat Postingan**, isi permintaan Anda dan buat 25 draf dengan penulisan kreatif bebas. Tidak perlu membuat blueprint atau memilih gaya terlebih dahulu.
-2. Edit, salin, atau ganti satu draf. Gunakan **Riwayat** untuk membuka batch lama. Jika angka di bawah 25, **Lengkapi** menjalankan slot yang belum terisi.
+1. Di **Buat Postingan**, isi permintaan Anda, pilih **Jumlah utas** dari 1 sampai 25, lalu buat draf dengan penulisan kreatif bebas. Tidak perlu membuat blueprint atau memilih gaya terlebih dahulu.
+2. Edit, salin, atau ganti satu draf. Gunakan **Riwayat** untuk membuka batch lama. Jika jumlah hasil belum mencapai pilihan tersebut, **Lengkapi** hanya menjalankan slot yang belum terisi. Batch lama tetap memiliki target 25.
 
 Fitur **Gaya Penulisan** tetap menyimpan pustaka dan analisis referensi secara terpisah; penerapannya pada pembuatan utas menunggu pembahasan berikutnya. Untuk mengelola pustaka tersebut, pilih **Tambah Contoh**, pisahkan teks dengan baris kosong atau `---`, lalu analisis setidaknya dua contoh. Hasil analisis dapat ditinjau dan disimpan tanpa memengaruhi generator penulisan bebas.
 
 Di mode live, permintaan pengguna menjadi arah isi. Generator menyiapkan ide lalu menulis secara bebas: tidak ada rumus pembuka, kuota struktur, kewajiban humor, punchline, atau bentuk penutup. Profil referensi dan aturan gaya tidak dikirim ke penulis ataupun penilai isi. Keluhan, refleksi, pertanyaan, informasi, dialog, dan ekspresi lain dapat digunakan sesuai permintaan. Penilai memeriksa keterkaitan isi dengan bukti kutipan yang benar-benar ada pada draf. Slot yang tidak relevan dicoba ulang tanpa mengganti draf yang sudah lolos. Batas 500 karakter adalah batas penyimpanan postingan, bukan rubrik kreativitas.
+
+Aturan tanda baca yang diminta pemilik berlaku pada teks utas. Titik dua (`:`), titik koma (`;`), dan em dash (`—`) tidak digunakan. Penulis diberi instruksi ini dan draf yang melanggar ditulis ulang sebelum disimpan, tanpa mengubah draf lain yang sudah lolos. Edit manual juga diperiksa. Tidak ada formula isi atau pembuka tambahan. Setelah memperbarui kode, jalankan migrasi untuk menyimpan jumlah pilihan per batch.
 
 ## Struktur proyek
 

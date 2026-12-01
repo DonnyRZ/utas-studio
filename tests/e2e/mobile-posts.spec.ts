@@ -4,6 +4,27 @@ import { batchState, capture, checkSheet, jobState, studioState, topic } from '.
 
 test.use({ ...devices['Pixel 5'] });
 
+test('jumlah utas mobile dapat dipilih dan target hasil mengikuti pilihan', async ({ page }) => {
+  const batch = { ...batchState(3), targetCount: 3 };
+  await page.route('**/api/state', route => route.fulfill({ json: studioState() }));
+  await page.route('**/api/batches', route => {
+    expect(route.request().postDataJSON()).toEqual({ topic, count: 3 });
+    return route.fulfill({ json: jobState('generate', { total: 3, completed: 0 }) });
+  });
+  await page.route('**/api/jobs/generate', route => route.fulfill({ json: jobState('generate', { status: 'done', total: 3, completed: 3 }) }));
+  await page.route('**/api/batches/1', route => route.fulfill({ json: batch }));
+  await page.goto('/');
+  const quantity = page.getByRole('combobox', { name: 'Jumlah utas' });
+  await expect(quantity.locator('option')).toHaveCount(25);
+  await quantity.selectOption('3');
+  await page.getByRole('textbox', { name: 'Topik postingan' }).fill(topic);
+  await page.getByRole('button', { name: 'Buat 3 postingan' }).tap();
+  await expect(page.getByRole('heading', { name: '3 draf siap', exact: true })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /^Lengkapi/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('composer mobile, navigasi saat mengetik, dan riwayat kosong', async ({ page }, testInfo) => {
   await page.route('**/api/state', route => route.fulfill({ json: studioState() }));
   await page.goto('/');

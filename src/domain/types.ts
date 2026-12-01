@@ -13,7 +13,7 @@ export type Version = { id: number; blueprint: Blueprint };
 export type Slot = { slot: number; profile: string; angle: string; device: string };
 export type Draft = Slot & { text: string };
 export type Batch = {
-  id: number; topic: string; versionId: number; profiles: string[];
+  id: number; topic: string; targetCount: number; versionId: number; profiles: string[];
   createdAt: string; drafts: Draft[]; lastError?: string | null;
 };
 export type HistoryEntry = Pick<Batch, 'id' | 'topic' | 'createdAt'> & { count: number };

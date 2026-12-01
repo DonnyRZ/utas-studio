@@ -21,6 +21,7 @@ export const blueprints = pgTable('blueprints', {
 });
 export const batches = pgTable('batches', {
   id: serial('id').primaryKey(), topic: text('topic').notNull(), mode: text('mode').notNull(),
+  targetCount: integer('target_count').notNull().default(25),
   versionId: integer('version_id').notNull(), profiles: jsonb('profiles').$type<string[]>().notNull(),
   blueprint: jsonb('blueprint').$type<Blueprint>().notNull(), plan: jsonb('plan').$type<Slot[]>(),
   createdAt: date('created_at'),
