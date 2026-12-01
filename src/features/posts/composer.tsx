@@ -46,16 +46,17 @@ export function Composer({ initial, openHistory }: { initial: string; openHistor
         <label htmlFor="topic" className={styles.topicLabel}>Topik postingan</label>
         <textarea id="topic" placeholder="Misalnya, susahnya cari kerja pertama…" value={topic} inputMode="text"
           onChange={(event) => { setTopic(event.target.value); setError(''); }} />
-        <label className={styles.quantity} htmlFor="draft-count">Jumlah utas
-          <select id="draft-count" value={count} disabled={busy || !!job}
-            onChange={(event) => setCount(Number(event.target.value))}>
-            {Array.from({ length: TARGET }, (_, index) => index + 1).map(value =>
-              <option key={value} value={value}>{value}</option>)}
-          </select>
-          <span className="muted">Maksimal {TARGET} sekali buat</span>
-        </label>
-        <div className={styles.composeActions}>
+        <div className={styles.composeMeta}>
           <span className="chip"><Icon name="edit" />{FREE_WRITING}</span>
+          <label className={styles.quantity} htmlFor="draft-count">Jumlah utas
+            <select id="draft-count" value={count} disabled={busy || !!job}
+              onChange={(event) => setCount(Number(event.target.value))}>
+              {Array.from({ length: TARGET }, (_, index) => index + 1).map(value =>
+                <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className={styles.composeActions}>
           {demoMismatch && <Button className={styles.demoReset} tone="blue" onClick={() => {
             setTopic(DEMO_TOPIC);
             setError('');

@@ -5,6 +5,7 @@ import { batchState, capture, checkSheet, jobState, studioState, topic } from '.
 test.use({ ...devices['Pixel 5'] });
 
 test('jumlah utas mobile dapat dipilih dan target hasil mengikuti pilihan', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   const batch = { ...batchState(3), targetCount: 3 };
   await page.route('**/api/state', route => route.fulfill({ json: studioState() }));
   await page.route('**/api/batches', route => {
@@ -16,6 +17,14 @@ test('jumlah utas mobile dapat dipilih dan target hasil mengikuti pilihan', asyn
   await page.goto('/');
   const quantity = page.getByRole('combobox', { name: 'Jumlah utas' });
   await expect(quantity.locator('option')).toHaveCount(25);
+  await expect(page.getByText('Maksimal 25 sekali buat')).toHaveCount(0);
+  const [badge, select] = await Promise.all([
+    page.getByText('Kreatif bebas', { exact: true }).boundingBox(),
+    quantity.boundingBox(),
+  ]);
+  expect(badge && select && badge.x + badge.width < select.x).toBe(true);
+  expect(badge && select && Math.abs(badge.y + badge.height / 2 - select.y - select.height / 2)).toBeLessThan(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await quantity.selectOption('3');
   await page.getByRole('textbox', { name: 'Topik postingan' }).fill(topic);
   await page.getByRole('button', { name: 'Buat 3 postingan' }).tap();
