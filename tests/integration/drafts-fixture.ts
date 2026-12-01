@@ -8,9 +8,9 @@ export const examples = [
 export const posts = [
   'Kalender penuh, tapi aku tetap punya satu slot kosong buat panik.',
   'Buka laporan laba rugi sambil menunggu laporan perasaan.',
-  'Plot twist toko online: aku paling gugup ketika pembeli beneran checkout.',
+  'Plot twist toko online, aku paling gugup ketika pembeli beneran checkout.',
   'Kurir hafal rumahku lebih dulu dibanding tetangga sebelah.',
-  'Saran dari admin: kalau mau mengeluh, selesaikan dulu balas chat.',
+  'Saran dari admin, kalau mau mengeluh, selesaikan dulu balas chat.',
   'Uang bisa dicari. Struk ongkir entah ke mana.',
   'Mikirin nama toko tiga hari. Yang beli pertama tetap ibu.',
   'Sistem stok bilang aman. Kardus di pojokan punya pendapat berbeda.',
@@ -27,8 +27,8 @@ export const posts = [
   'Barang retur datang duluan. Resolusi tahun baruku belum sampai.',
   'Bosnya aku. Yang paling sering ingkar deadline juga aku.',
   'Saking telitinya baca komentar, lupa komentar itu di toko sebelah.',
-  'Rasa sukses hari ini: berhasil nemu ujung selotip sekali coba.',
+  'Rasa sukses hari ini, berhasil nemu ujung selotip sekali coba.',
   'Ada niat stop jualan malam. Niatnya kuparkir dekat notifikasi.',
-  'Libur panjang: kapan paket berhenti, bukan kapan aku berhenti.',
+  'Libur panjang berarti kapan paket berhenti, bukan kapan aku berhenti.',
   'Seharian nyari kabel charger. Ketemu di kardus yang hampir dikirim.',
 ];

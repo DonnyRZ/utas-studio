@@ -1,0 +1,2 @@
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS target_count integer NOT NULL DEFAULT 25
+  CHECK (target_count BETWEEN 1 AND 25);

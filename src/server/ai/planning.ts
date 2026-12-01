@@ -9,8 +9,8 @@ import { planSchema } from './schemas';
 
 export type Pending = Slot & { feedback?: string; replan?: boolean; avoid?: string };
 
-export async function makePlan(id: number, userPrompt: string): Promise<Slot[]> {
-  const slots = Array.from({ length: TARGET }, (_, index) => ({ slot: index + 1 }));
+export async function makePlan(id: number, userPrompt: string, count = TARGET): Promise<Slot[]> {
+  const slots = Array.from({ length: count }, (_, index) => ({ slot: index + 1 }));
   if (mode === 'demo') return slots.map(item => ({ ...item, profile: FREE_WRITING, angle: 'Contoh ' + item.slot, device: '' }));
   const { rows } = await pool.query<{ angle: string }>(
     'SELECT angle FROM drafts INNER JOIN batches ON batches.id=drafts.batch_id WHERE batches.topic=$1 AND batches.id<>$2 AND batches.mode=$3 ORDER BY batches.id DESC LIMIT 50',

@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { TARGET, type Draft, type Job } from '../../domain/types';
+import type { Draft, Job } from '../../domain/types';
 import { FREE_WRITING } from '../../domain/free-writing';
 import { mode } from '../config';
 import { getBatch, saveDraft, savePlan } from '../db/batches';
@@ -42,10 +42,10 @@ export async function generate(job: Job, previousText: string | undefined, repor
   const batch = await getBatch(id);
   const filled = new Set(batch.drafts.map(({ slot }) => slot));
   const replacing = job.kind === 'replace';
-  const show = (phase: string) => report(phase, replacing ? 0 : filled.size, replacing ? null : TARGET);
+  const show = (phase: string) => report(phase, replacing ? 0 : filled.size, replacing ? null : batch.targetCount);
   await show('Menyiapkan ide');
-  const compatible = batch.plan?.every(slot=>slot.profile===FREE_WRITING && slot.device==='');
-  const plan = compatible ? batch.plan! : await makePlan(id, batch.topic);
+  const compatible = batch.plan?.length === batch.targetCount && batch.plan.every((slot,index)=>slot.slot===index+1 && slot.profile===FREE_WRITING && slot.device==='');
+  const plan = compatible ? batch.plan! : await makePlan(id, batch.topic, batch.targetCount);
   if (!compatible) await savePlan(id, plan);
   const corpus = mode === 'demo' ? batch.drafts.map(draft => draft.text) : await loadCorpus();
   const historic = [...plan.map(item=>item.angle),...batch.drafts.map(item=>item.angle)];

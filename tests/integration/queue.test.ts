@@ -14,6 +14,7 @@ test('worker pg-boss menjalankan batch dan klik ganda tetap membuat satu batch',
   process.env.UTAS_MODE = 'demo';
   const { pool } = await import('../../src/server/db/client');
   await pool.query(await readFile('drizzle/0000_studio.sql', 'utf8'));
+  await pool.query(await readFile('drizzle/0002_batch_target_count.sql', 'utf8'));
   const { POST, GET } = await import('../../src/app/api/[...path]/route');
   const worker = spawn(process.execPath, ['--import', 'tsx', 'src/server/jobs/worker.ts'], {
     env: { ...process.env, DATABASE_URL: testUrl, UTAS_MODE: 'demo' },
@@ -30,9 +31,9 @@ test('worker pg-boss menjalankan batch dan klik ganda tetap membuat satu batch',
     }
     throw new Error(`Worker timeout. ${logs}`);
   }
-  const create = () => POST(new Request('http://localhost/api/batches', { method: 'POST',
+  const create = (count?: number) => POST(new Request('http://localhost/api/batches', { method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: DEMO_TOPIC, versionId: 0, profiles: ['Ceplas-ceplos'] }),
+    body: JSON.stringify({ topic: DEMO_TOPIC, count, versionId: 0, profiles: ['Ceplas-ceplos'] }),
   }), { params: Promise.resolve({ path: ['batches'] }) });
   const read = (resource: string, id: string) => GET(new Request(`http://localhost/api/${resource}/${id}`),
     { params: Promise.resolve({ path: [resource, id] }) });
@@ -51,6 +52,25 @@ test('worker pg-boss menjalankan batch dan klik ganda tetap membuat satu batch',
     const batch = await (await read('batches', String(queued.batchId))).json();
     expect(batch.drafts).toHaveLength(25);
     expect(new Set(batch.drafts.map((draft: { slot: number }) => draft.slot)).size).toBe(25);
+    expect(batch.targetCount).toBe(25);
+    for (const count of [1, 7]) {
+      const response = await create(count);
+      expect(response.status).toBe(200);
+      const job: Job = await response.json();
+      const done = await waitFor(async () => await (await read('jobs', job.id)).json() as Job,
+        value => value.status === 'done' || value.status === 'failed');
+      expect(done.status, done.error ?? logs).toBe('done');
+      expect(done.total).toBe(count);
+      expect(done.completed).toBe(count);
+      const result = await (await read('batches', String(job.batchId))).json();
+      expect(result.targetCount).toBe(count);
+      expect(result.drafts).toHaveLength(count);
+      expect(result.drafts.every((draft: { text: string }) => !(/[:;—]/u.test(draft.text)))).toBe(true);
+      const complete = await POST(new Request(`http://localhost/api/batches/${job.batchId}/complete`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      }), { params: Promise.resolve({ path: ['batches', String(job.batchId), 'complete'] }) });
+      expect(complete.status).toBe(409);
+    }
   } finally {
     worker.kill('SIGTERM');
     await stop;

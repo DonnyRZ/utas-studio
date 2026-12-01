@@ -52,7 +52,7 @@ for (const mode of ['demo', 'live'] as const) {
     let sent = 0;
     await page.route('**/api/batches', async route => {
       sent++;
-      expect(route.request().postDataJSON()).toEqual({ topic: 'cari kerja susah' });
+      expect(route.request().postDataJSON()).toEqual({ topic: 'cari kerja susah', count: 25 });
       await route.fulfill({ status: 503, json: { error: 'Simulasi layanan belum tersedia.' } });
     });
     await page.goto('/');

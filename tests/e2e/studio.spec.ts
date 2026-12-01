@@ -2,6 +2,19 @@ import { expect, test } from '@playwright/test';
 import { examples } from '../integration/drafts-fixture';
 import { DEMO_TOPIC } from '../../src/domain/demo';
 
+for (const count of [1, 7]) test(`pilihan ${count} utas tersimpan dan dibuka kembali tanpa meminta 25`, async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Jumlah utas' }).selectOption(String(count));
+  await page.getByRole('button', { name: `Lihat ${count} contoh` }).click();
+  await expect(page.getByRole('heading', { name: `${count} draf siap`, exact: true })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(count);
+  await expect(page.getByRole('button', { name: /^Lengkapi/ })).toHaveCount(0);
+  for (const text of await page.getByRole('article').locator('p').allTextContents()) expect(text).not.toMatch(/[:;—]/u);
+  await page.getByRole('button', { name: 'Riwayat', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: new RegExp(DEMO_TOPIC) }).first().click();
+  await expect(page.getByRole('heading', { name: `${count} draf siap`, exact: true })).toBeVisible();
+});
+
 test('impor, tutup-buka, kelola contoh, analisis, simpan, dan perbarui versi', async ({ page }) => {
   await page.goto('/gaya');
   await expect(page.getByText('Mode demo', { exact: true })).toBeVisible();
@@ -93,7 +106,7 @@ test('buat 25 draf, edit, salin, ganti, buka riwayat, dan lengkapi tampilan pars
     const data = await response.json();
     await route.fulfill({ response, json: { ...data, drafts: data.drafts.slice(0, 18), lastError: 'Sebagian draf belum lolos.' } });
   }, { times: 1 });
-  await page.getByRole('dialog').getByRole('button', { name: new RegExp(DEMO_TOPIC) }).click();
+  await page.getByRole('dialog').getByRole('button', { name: new RegExp(DEMO_TOPIC) }).first().click();
   await expect(page.getByRole('heading', { name: '18 dari 25 draf siap' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Lengkapi 7 draf' })).toBeVisible();
 });

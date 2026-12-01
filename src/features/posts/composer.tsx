@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, Headline, Notice } from '../../components/ui';
 import { Icon, Spark } from '../../components/icons';
 import { length } from '../../domain/text';
-import type { Batch, Job } from '../../domain/types';
+import { TARGET, type Batch, type Job } from '../../domain/types';
 import { FREE_WRITING } from '../../domain/free-writing';
 import { DEMO_EXPLANATION, DEMO_TOPIC } from '../../domain/demo';
 import { api } from '../studio/api';
@@ -15,6 +15,7 @@ export function Composer({ initial, openHistory }: { initial: string; openHistor
   const { job, start, setBatch, studio } = useStudio();
   const demo = studio?.mode === 'demo';
   const [topic, setTopic] = useState(initial || (demo ? DEMO_TOPIC : ''));
+  const [count, setCount] = useState(TARGET);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const demoMismatch = demo && topic.trim() !== DEMO_TOPIC;
@@ -33,8 +34,8 @@ export function Composer({ initial, openHistory }: { initial: string; openHistor
       setBusy(true);
       setError('');
       try {
-        const queued = await api<Job>('batches', 'POST', { topic });
-        const next: Batch = { id: queued.batchId!, topic: topic.trim(), versionId: 0,
+        const queued = await api<Job>('batches', 'POST', { topic, count });
+        const next: Batch = { id: queued.batchId!, topic: topic.trim(), targetCount: count, versionId: 0,
           profiles: [FREE_WRITING], drafts: [], createdAt: new Date().toISOString() };
         setBatch(next);
         start(queued);
@@ -45,6 +46,14 @@ export function Composer({ initial, openHistory }: { initial: string; openHistor
         <label htmlFor="topic" className={styles.topicLabel}>Topik postingan</label>
         <textarea id="topic" placeholder="Misalnya, susahnya cari kerja pertama…" value={topic} inputMode="text"
           onChange={(event) => { setTopic(event.target.value); setError(''); }} />
+        <label className={styles.quantity} htmlFor="draft-count">Jumlah utas
+          <select id="draft-count" value={count} disabled={busy || !!job}
+            onChange={(event) => setCount(Number(event.target.value))}>
+            {Array.from({ length: TARGET }, (_, index) => index + 1).map(value =>
+              <option key={value} value={value}>{value}</option>)}
+          </select>
+          <span className="muted">Maksimal {TARGET} sekali buat</span>
+        </label>
         <div className={styles.composeActions}>
           <span className="chip"><Icon name="edit" />{FREE_WRITING}</span>
           {demoMismatch && <Button className={styles.demoReset} tone="blue" onClick={() => {
@@ -52,7 +61,7 @@ export function Composer({ initial, openHistory }: { initial: string; openHistor
             setError('');
           }}>Pakai topik demo</Button>}
           <Button tone="primary" className={styles.generate} icon="arrow" type="submit" busy={busy}
-            disabled={!topic.trim() || !!job || length(topic.trim()) > 1000}>{demo ? 'Lihat 25 contoh' : 'Buat 25 postingan'}</Button>
+            disabled={!topic.trim() || !!job || length(topic.trim()) > 1000}>{demo ? `Lihat ${count} contoh` : `Buat ${count} postingan`}</Button>
         </div>
         {demo && !error && <p className="notice info">{DEMO_EXPLANATION}</p>}
         <Notice>{length(topic.trim()) > 1000 ? 'Topik maksimal 1.000 karakter.' : error}</Notice>

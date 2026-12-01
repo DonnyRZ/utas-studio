@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { POST_LIMIT } from '../../domain/types';
+import { POST_LIMIT, TARGET } from '../../domain/types';
+import { punctuationIssue } from '../../domain/draft-rules';
 import { DEMO_EXPLANATION, DEMO_TOPIC } from '../../domain/demo';
 import { FREE_WRITING, freeWritingVersion } from '../../domain/free-writing';
 import { mode } from '../config';
@@ -11,9 +12,9 @@ import { body, id, text } from './validation';
 export async function batchesRoute(request: Request, parts: string[]) {
   const [rawId, action, rawSlot, replace] = parts;
   if (!rawId && request.method === 'POST') {
-    const input = await body(request, z.object({ topic: text(1000) }));
+    const input = await body(request, z.object({ topic: text(1000), count: z.number().int().min(1).max(TARGET).default(TARGET) }));
     if (mode === 'demo' && input.topic !== DEMO_TOPIC) throw new Problem(400, DEMO_EXPLANATION);
-    return enqueue({ kind: 'generate', create: { topic: input.topic, version: freeWritingVersion, profiles: [FREE_WRITING] } });
+    return enqueue({ kind: 'generate', create: { topic: input.topic, count: input.count, version: freeWritingVersion, profiles: [FREE_WRITING] } });
   }
   const parsed = id.safeParse(rawId);
   if (!parsed.success) throw new Problem(404, 'Batch tidak ditemukan.');
@@ -35,6 +36,8 @@ export async function batchesRoute(request: Request, parts: string[]) {
     }
     if (parts.length === 3 && request.method === 'PATCH') {
       const input = await body(request, z.object({ text: text(POST_LIMIT), previous: text(POST_LIMIT) }));
+      const issue = punctuationIssue(input.text);
+      if (issue) throw new Problem(400, issue);
       if (input.text !== draft.text || input.previous !== draft.text) {
         await saveDraft(batchId, { ...draft, text: input.text }, { edited: true }, true, input.previous);
       }

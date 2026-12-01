@@ -23,15 +23,23 @@ describe('relevansi tanpa rumus penulisan',()=>{
     for(const text of [
       'HRD tolong kembalikan berkas lamaran. Ongkos mencetaknya berat 😭😭😭😭',
       'Kenapa lowongan pemula meminta pengalaman tiga tahun?',
-      'Sebelum membuka dapur:\n- cek bahan\n- siapkan pesanan',
+      'Sebelum membuka dapur\n- cek bahan\n- siapkan pesanan',
       'Aku belum siap berpisah dengan perjalanan panjang Luffy.',
     ])expect(checkDraft(text)).toBe('');
     expect(checkDraft('')).toBeTruthy();
     expect(checkDraft('a'.repeat(501))).toBeTruthy();
+  });
+  it.each(['Rencana hari ini: masak.', 'Dapur sibuk; pesanan datang.', 'Koki siap—kompor belum.'])(
+    'menolak tanda baca yang dilarang pemilik pada %s', text => {
+      expect(checkDraft(text)).toMatch(/titik dua, titik koma, atau em dash/);
+    });
+  it('tetap menerima tanda baca lain tanpa menetapkan rumus tulisan', () => {
+    expect(checkDraft('Pulang-pergi ke pasar, kok bahan habis lagi? 😭')).toBe('');
   });
 });
 
 it('demo tidak menempelkan input bebas pada contoh tetap',()=>{
   const items=Array.from({length:25},(_,i)=>demoCandidates(i+1,1,0)[0]);
   expect(new Set(items.map(item=>item.text)).size).toBe(25);
+  for (const item of demoCandidates(1, 1, 0)) expect(checkDraft(item.text)).toBe('');
 });
