@@ -17,7 +17,7 @@ export function Posts() {
       setPriorTopic(batch.topic);
       setBatch(null);
       window.scrollTo(0, 0);
-    }} /> : <Composer key={studio.styles.id} version={studio.styles} initial={priorTopic} openHistory={openHistory} />}
+    }} /> : <Composer initial={priorTopic} openHistory={openHistory} />}
     {historyOpen && <History entries={studio.history} close={() => setHistoryOpen(false)} select={(selected) => {
       setBatch(selected);
       setHistoryOpen(false);

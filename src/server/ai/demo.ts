@@ -36,14 +36,10 @@ const angles = [
   ['sistem baru', 'Sistem baru mengurangi dua langkah dan menambahkan password yang kelima.'],
   ['laporan', 'Grafiknya naik. Kecurigaanku juga.'],
 ];
-const perspectives = ['Akhirnya nyoba', 'Catatan kecil soal', 'Hari pertama belajar', 'Obrolan di balik'];
-
-export function demoCandidates(topic: string, slot: number, batchId: number, round: number) {
+export function demoCandidates(slot: number, batchId: number, round: number) {
   const start = slot - 1 + (batchId - 1) * 5 + round * 7;
-  const subject = [...topic].slice(0, 62).join('').replace(/[.!?]+$/u, '');
-  return Array.from({ length: angles.length * perspectives.length }, (_, index) => {
+  return Array.from({ length: angles.length }, (_, index) => {
     const [angle, joke] = angles[(start + index) % angles.length];
-    const lead = perspectives[(Math.floor(index / angles.length) + batchId - 1) % perspectives.length];
-    return { angle, device: 'Belokan observasi', text: `${lead} ${subject}. ${joke}` };
+    return { angle, device: 'Belokan observasi', text: joke };
   });
 }

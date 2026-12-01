@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:deployment": "node --test scripts/deployment.test.mjs",
-    "package:runtime": "node scripts/package-runtime.mjs"
+    "package:runtime": "node scripts/package-runtime.mjs",
+    "eval:quality": "node --env-file=.env.test.local --import tsx scripts/eval-draft-quality.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.0",

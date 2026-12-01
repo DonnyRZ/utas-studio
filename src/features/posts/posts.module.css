@@ -4,11 +4,6 @@
 .fields { min-width: 0; display: grid; grid-template-rows: 1fr auto; gap: 15px; }
 .fields textarea { min-height: clamp(220px, 29vw, 380px); padding: clamp(16px, 2.5vw, 25px); border-radius: 23px; font-size: clamp(1.08rem, 2vw, 1.35rem); }
 .pencil { width: 100%; height: 100%; max-height: 465px; min-height: 290px; border-radius: 23px; object-fit: cover; object-position: center; }
-.picker { position: relative; }
-.menu { position: absolute; top: calc(100% + 6px); left: 0; width: min(335px, 82vw); z-index: 3; background: white; padding: 11px; border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 12px 28px #15275226; overflow-wrap: anywhere; }
-.menu label { display: flex; gap: 8px; align-items: start; padding: 9px 7px; cursor: pointer; border-radius: 10px; }
-.menu label:hover { background: var(--sky); }
-.menu input { accent-color: var(--blue); }
 .resultHead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 12px; align-items: end; }
 .resultHead .chip { max-width: 100%; }
 .resultArt { width: 100%; max-height: 249px; object-fit: contain; object-position: right bottom; mix-blend-mode: multiply; }

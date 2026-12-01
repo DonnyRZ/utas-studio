@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import type { Job } from '../../src/domain/types';
+import { DEMO_TOPIC } from '../../src/domain/demo';
 
 const testUrl = process.env.UTAS_TEST_DATABASE_URL;
 const test = testUrl ? it : it.skip;
@@ -31,12 +32,16 @@ test('worker pg-boss menjalankan batch dan klik ganda tetap membuat satu batch',
   }
   const create = () => POST(new Request('http://localhost/api/batches', { method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: `Uji antrean ${Date.now()}`, versionId: 0, profiles: ['Ceplas-ceplos'] }),
+    body: JSON.stringify({ topic: DEMO_TOPIC, versionId: 0, profiles: ['Ceplas-ceplos'] }),
   }), { params: Promise.resolve({ path: ['batches'] }) });
   const read = (resource: string, id: string) => GET(new Request(`http://localhost/api/${resource}/${id}`),
     { params: Promise.resolve({ path: [resource, id] }) });
   try {
     await waitFor(() => logs, (text) => text.includes('Worker Utas Studio siap'));
+    const freeTopic=await POST(new Request('http://localhost/api/batches',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({topic:'cari kerja susah',versionId:0,profiles:['Ceplas-ceplos']})}),{params:Promise.resolve({path:['batches']})});
+    expect(freeTopic.status).toBe(400);
+    expect((await freeTopic.json()).error).toContain('Gunakan mode live');
     const outcomes = await Promise.all([create(), create()]);
     expect(outcomes.map((response) => response.status).sort()).toEqual([200, 409]);
     const queued: Job = await outcomes.find((response) => response.ok)!.json();

@@ -54,8 +54,8 @@ test('PostgreSQL memulihkan batch, menyimpan blueprint, dan memakai ulang embedd
     const full = await call<Batch>(path);
     expect(full.drafts).toHaveLength(25);
     expect(full.drafts.slice(0, 5)).toEqual(partial.drafts);
-    expect(fake.control.embedded).toHaveLength(30);
-    expect(new Set(fake.control.embedded).size).toBe(30);
+    expect(fake.control.embedded).toHaveLength(25);
+    expect(new Set(fake.control.embedded).size).toBe(25);
     fake.control.replace = true;
     const replacement = await call<Job>(`${path}/drafts/1/replace`, 'POST', {});
     await perform(replacement.id);
@@ -63,7 +63,9 @@ test('PostgreSQL memulihkan batch, menyimpan blueprint, dan memakai ulang embedd
     const final = await call<Batch>(path);
     expect(final.drafts[0].angle).toBe('Timbangan rusak');
     expect(final.drafts.slice(1)).toEqual(full.drafts.slice(1));
-    expect(fake.control.embedded).toHaveLength(31);
+    expect(fake.control.embedded).toHaveLength(26);
+    expect(full.profiles).toEqual(['Kreatif bebas']);
+    expect(full.drafts.every(draft=>draft.profile==='Kreatif bebas')).toBe(true);
   } finally {
     vi.unstubAllGlobals();
     await pool.end();

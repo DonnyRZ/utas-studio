@@ -1,28 +1,28 @@
 import { z } from 'zod';
 import { POST_LIMIT } from '../../domain/types';
+import { DEMO_EXPLANATION, DEMO_TOPIC } from '../../domain/demo';
+import { FREE_WRITING, freeWritingVersion } from '../../domain/free-writing';
+import { mode } from '../config';
 import { getBatch, readBatch, saveDraft } from '../db/batches';
 import { enqueue } from '../db/jobs';
-import { selectedVersion } from '../db/versions';
 import { Problem } from '../errors';
 import { body, id, text } from './validation';
 
 export async function batchesRoute(request: Request, parts: string[]) {
   const [rawId, action, rawSlot, replace] = parts;
   if (!rawId && request.method === 'POST') {
-    const input = await body(request, z.object({ topic: text(1000), versionId: z.number().int().min(0),
-      profiles: z.array(text(80)).min(1).max(5) }));
-    const version = await selectedVersion();
-    if (version.id !== input.versionId || input.profiles.some((name) =>
-      !version.blueprint.profiles.some((profile) => profile.name === name))) {
-      throw new Problem(409, 'Pilihan gaya sudah berubah. Pilih lagi dari versi aktif.');
-    }
-    return enqueue({ kind: 'generate', create: { topic: input.topic, version, profiles: [...new Set(input.profiles)] } });
+    const input = await body(request, z.object({ topic: text(1000) }));
+    if (mode === 'demo' && input.topic !== DEMO_TOPIC) throw new Problem(400, DEMO_EXPLANATION);
+    return enqueue({ kind: 'generate', create: { topic: input.topic, version: freeWritingVersion, profiles: [FREE_WRITING] } });
   }
   const parsed = id.safeParse(rawId);
   if (!parsed.success) throw new Problem(404, 'Batch tidak ditemukan.');
   const batchId = parsed.data;
   if (!action && request.method === 'GET') return readBatch(batchId);
   const batch = await getBatch(batchId);
+  if (mode === 'demo' && batch.topic !== DEMO_TOPIC && request.method === 'POST') {
+    throw new Problem(400, 'Batch ini berasal dari demo lama. Buat contoh demo baru dengan topik yang sudah ditentukan.');
+  }
   if (action === 'complete' && request.method === 'POST' && parts.length === 2) {
     return enqueue({ kind: 'generate', batchId });
   }

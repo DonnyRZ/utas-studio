@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { examples } from '../integration/drafts-fixture';
+import { DEMO_TOPIC } from '../../src/domain/demo';
 
 test('impor, tutup-buka, kelola contoh, analisis, simpan, dan perbarui versi', async ({ page }) => {
   await page.goto('/gaya');
@@ -55,13 +56,13 @@ test('buat 25 draf, edit, salin, ganti, buka riwayat, dan lengkapi tampilan pars
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await expect(page.getByText('Mode demo', { exact: true })).toBeVisible();
-  const generate = page.getByRole('button', { name: 'Buat 25 postingan' });
-  await expect(generate).toBeDisabled();
-  await page.getByRole('textbox', { name: 'Topik postingan' }).fill('Suka dukanya jualan online');
-  await page.getByRole('button', { name: /^Pilih gaya:/ }).click();
-  await expect(page.getByRole('group', { name: 'Pilihan gaya' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('group', { name: 'Pilihan gaya' })).toHaveCount(0);
+  const generate = page.getByRole('button', { name: 'Lihat 25 contoh' });
+  await expect(page.getByRole('textbox', { name: 'Topik postingan' })).toHaveValue(DEMO_TOPIC);
+  await expect(page.getByRole('textbox', { name: 'Topik postingan' })).toHaveAttribute('readonly','');
+  await expect(page.getByText(/Gunakan mode live untuk membuat utas/)).toBeVisible();
+  await expect(generate).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^Pilih gaya:/ })).toHaveCount(0);
+  await expect(page.getByText('Kreatif bebas', {exact:true})).toBeVisible();
   await generate.click();
   await expect(page.getByRole('heading', { name: 'Menyiapkan draf' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '25 draf siap' })).toBeVisible();
@@ -92,7 +93,7 @@ test('buat 25 draf, edit, salin, ganti, buka riwayat, dan lengkapi tampilan pars
     const data = await response.json();
     await route.fulfill({ response, json: { ...data, drafts: data.drafts.slice(0, 18), lastError: 'Sebagian draf belum lolos.' } });
   }, { times: 1 });
-  await page.getByRole('dialog').getByRole('button', { name: /Suka dukanya jualan online/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: new RegExp(DEMO_TOPIC) }).click();
   await expect(page.getByRole('heading', { name: '18 dari 25 draf siap' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Lengkapi 7 draf' })).toBeVisible();
 });

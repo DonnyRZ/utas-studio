@@ -6,6 +6,7 @@ import { Icon, Spark } from '../../components/icons';
 import { TextEditor } from '../../components/text-editor';
 import { Button, Headline, JobStatus, Notice } from '../../components/ui';
 import { POST_LIMIT, TARGET, type Batch, type Draft, type Job } from '../../domain/types';
+import { FREE_WRITING } from '../../domain/free-writing';
 import { api } from '../studio/api';
 import { useStudio } from '../studio/provider';
 import styles from './posts.module.css';
@@ -46,7 +47,7 @@ export function Results({ batch, compose, openHistory }: { batch: Batch; compose
           <Spark className={styles.spark} /></div>
         {!!count && studio?.mode === 'live' && <div><span className="chip"><Icon name="check" /> Diperiksa saat dibuat</span></div>}
         <div className="row"><span className="chip">Topik · {batch.topic}</span>
-          <span className="chip">Gaya · {batch.profiles.join(', ')}</span></div>
+          <span className="chip">{batch.profiles.includes(FREE_WRITING) ? FREE_WRITING : `Gaya · ${batch.profiles.join(', ')}`}</span></div>
       </div>
       <img src="/assets/results-girl.webp" className={styles.resultArt} alt="" />
     </div>
