@@ -58,7 +58,7 @@ test('buat 25 draf, edit, salin, ganti, buka riwayat, dan lengkapi tampilan pars
   await expect(page.getByText('Mode demo', { exact: true })).toBeVisible();
   const generate = page.getByRole('button', { name: 'Lihat 25 contoh' });
   await expect(page.getByRole('textbox', { name: 'Topik postingan' })).toHaveValue(DEMO_TOPIC);
-  await expect(page.getByRole('textbox', { name: 'Topik postingan' })).toHaveAttribute('readonly','');
+  await expect(page.getByRole('textbox', { name: 'Topik postingan' })).toBeEditable();
   await expect(page.getByText(/Gunakan mode live untuk membuat utas/)).toBeVisible();
   await expect(generate).toBeEnabled();
   await expect(page.getByRole('button', { name: /^Pilih gaya:/ })).toHaveCount(0);
