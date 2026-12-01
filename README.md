@@ -26,7 +26,7 @@ npm run worker
 npm run dev
 ```
 
-Buka **http://127.0.0.1:3000**. Tanpa kredensial, label **Mode demo** muncul dan worker memakai respons simulasi. Demo dan live punya batch, antrean, dan blueprint terpisah di database yang sama. Pustaka contoh dipakai bersama agar bisa ditinjau ulang sebelum analisis live.
+Buka **http://127.0.0.1:3000**. Tanpa kredensial, label **Mode demo** muncul. Demo memperlihatkan 25 contoh bertopik tetap **Hal-hal kecil dalam keseharian**; kolom topiknya hanya-baca. Contoh tersebut tidak dibuat dari input bebas dan dapat muncul lagi pada batch demo lain. Untuk topik Anda sendiri, gunakan mode live. Demo dan live punya batch, antrean, dan blueprint terpisah di database yang sama. Pustaka contoh dipakai bersama agar bisa ditinjau ulang sebelum analisis live. Hasil demo lama dipertahankan sebagai riwayat, tetapi regenerasinya meminta batch contoh baru.
 
 Untuk mode live, salin `.env.example` ke `.env.local` lalu isi `OPENAI_API_KEY` dari proyek yang memiliki akses ke model di `OPENAI_MODEL` dan `OPENAI_EMBEDDING_MODEL`. Ubah kedua nama model itu di `.env.local` sesuai kebutuhan. Model generatif harus mendukung Responses API, Structured Outputs, dan pengaturan reasoning yang digunakan aplikasi. Setelah menarik perubahan proyek, jalankan `npm run db:migrate` untuk mendukung dimensi asli model embedding. Restart **web dan worker** agar mode keduanya sama. Teks yang dianalisis atau dibandingkan akan dikirim ke OpenAI. Vektor disimpan per model di PostgreSQL untuk dipakai ulang. Beralih model embedding membuat vektor baru saat diperlukan. Simpan kunci di mesin lokal.
 
@@ -34,10 +34,12 @@ Untuk menjalankan build produksi lokal, gunakan `npm run build` lalu `npm start`
 
 ## Menggunakan aplikasi
 
-1. Di **Gaya Penulisan**, pilih **Tambah Contoh**. Pisahkan teks utas dengan satu baris kosong atau `---`.
-2. Jalankan analisis dari setidaknya dua contoh. Tinjau aturan, bukti sumber, batas emoji, dan hasil validasi jika tersedia. Edit nama atau panduan, lalu simpan untuk mengaktifkan versi itu.
-3. Di **Buat Postingan**, isi topik, pilih gaya, dan buat draf. Gaya bawaan tersedia sebelum blueprint pertama aktif.
-4. Edit, salin, atau ganti satu draf. Gunakan **Riwayat** untuk membuka batch lama. Jika angka di bawah 25, **Lengkapi** menjalankan slot yang belum terisi.
+1. Di **Buat Postingan**, isi permintaan Anda dan buat 25 draf dengan penulisan kreatif bebas. Tidak perlu membuat blueprint atau memilih gaya terlebih dahulu.
+2. Edit, salin, atau ganti satu draf. Gunakan **Riwayat** untuk membuka batch lama. Jika angka di bawah 25, **Lengkapi** menjalankan slot yang belum terisi.
+
+Fitur **Gaya Penulisan** tetap menyimpan pustaka dan analisis referensi secara terpisah; penerapannya pada pembuatan utas menunggu pembahasan berikutnya. Untuk mengelola pustaka tersebut, pilih **Tambah Contoh**, pisahkan teks dengan baris kosong atau `---`, lalu analisis setidaknya dua contoh. Hasil analisis dapat ditinjau dan disimpan tanpa memengaruhi generator penulisan bebas.
+
+Di mode live, permintaan pengguna menjadi arah isi. Generator menyiapkan ide lalu menulis secara bebas: tidak ada rumus pembuka, kuota struktur, kewajiban humor, punchline, atau bentuk penutup. Profil referensi dan aturan gaya tidak dikirim ke penulis ataupun penilai isi. Keluhan, refleksi, pertanyaan, informasi, dialog, dan ekspresi lain dapat digunakan sesuai permintaan. Penilai memeriksa keterkaitan isi dengan bukti kutipan yang benar-benar ada pada draf. Slot yang tidak relevan dicoba ulang tanpa mengganti draf yang sudah lolos. Batas 500 karakter adalah batas penyimpanan postingan, bukan rubrik kreativitas.
 
 ## Struktur proyek
 
@@ -63,4 +65,18 @@ UTAS_TEST_DATABASE_URL=postgresql://utas:utas-local@127.0.0.1:54326/utas_test np
 
 Untuk Playwright, gunakan database demo baru yang kosong dan jalankan migrasi, web, serta worker dengan `DATABASE_URL` yang sama. Kemudian jalankan `npx playwright install chromium` dan `npm run test:e2e`. Set `UTAS_E2E_BASE_URL` jika URL web berbeda dari default.
 
-Uji akhir mode live memakai contoh Indonesia sebenarnya. Periksa bukti blueprint, jalankan satu batch 25 draf dan penggantian satu slot, lalu baca sampel tanpa label untuk menilai kesetiaan gaya. Uji parafrasa lelucon lama dan lelucon berbeda yang bertopik sama. Untuk mengukur manfaat contoh mini, bandingkan pasangan hasil dengan topik, versi profil, dan rubrik yang sama.
+Uji mode live memakai permintaan Indonesia yang beragam. Periksa keterkaitan isi dan tinjau variasi penyampaiannya tanpa menetapkan bentuk tulisan yang wajib atau terlarang.
+
+### Evaluasi penulisan bebas dengan API asli
+
+`npm run eval:quality` adalah pengujian berbayar yang **hanya dijalankan secara eksplisit di lokal**, bukan bagian dari CI atau runner VPS. Simpan key privat pada `.env.test.local` (gitignored), gunakan `UTAS_MODE=live`, `OPENAI_MODEL=gpt-6-luna`, `OPENAI_EMBEDDING_MODEL=text-embedding-3-large`, dan `DATABASE_URL` untuk server PostgreSQL/pgvector uji pada `127.0.0.1:55436` dengan nama database berakhiran `_test`. Koneksi bisa memakai tunnel ke container database uji tersendiri. Key dan kode pengujian tetap lokal; jangan memakai database produksi. Akun uji perlu dapat membuat database khusus `utas_free625_test`, yang dipisahkan dari database fixture regresi dan seluruh hasil uji dengan batasan lama.
+
+```sh
+npm run eval:quality -- --calibrate
+npm run eval:quality -- --limit 3
+npm run eval:quality
+```
+
+Kalibrasi API asli menolak tiga contoh topik tempelan dan menerima keluhan emosional, refleksi, serta informasi yang relevan tanpa tuntutan gaya tertentu. Pembuka serupa saja bukan alasan penolakan. Evaluasi lengkap memakai 25 topik × 25 draf, termasuk cari kerja susah, One Piece mau tamat, dan koki. Draf baru dibuat melalui generator aplikasi dan disimpan dalam database uji nyata yang dimulai kosong. Setiap batch diaudit lagi untuk relevansi dan bukti kutipan, bukan dicocokkan ke rumus pembuka atau gaya. Audit yang gagal mencoba mengganti slot bermasalah sambil memverifikasi slot yang lolos tidak berubah.
+
+Checkpoint, setiap draf beserta penilaiannya, kegagalan/retry, response ID, pemakaian token dan estimasi biaya ditulis ke `test-results/free-draft-quality/`. Manifest mencatat bahwa database dimulai dengan nol draf dan bahwa referensi gaya serta aturan pembuka tidak diterapkan. Hasil dari pengujian lama tidak dipakai. Menjalankan ulang setelah gangguan melanjutkan batch baru yang parsial dan mengaudit ulang hasilnya. `summary.json` hanya bernilai `complete: true` setelah 25 batch lengkap dan 625 draf baru lulus. Hasil demo/mock tidak dihitung. Guard biaya berhenti pada estimasi US$5 untuk direktori laporan yang sama; estimasi memakai tarif model yang tercantum dalam skrip dan tidak menggantikan tagihan provider. Periksa tarif sebelum mengubah model. Jangan menjalankan dua proses evaluasi pada database/laporan yang sama.

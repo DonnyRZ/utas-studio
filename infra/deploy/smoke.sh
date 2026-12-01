@@ -42,7 +42,7 @@ wait_gateway
 python3 infra/deploy/probe.py http://127.0.0.1:17831 "$revision"
 node --input-type=module <<'JS'
 const base='http://127.0.0.1:17831/api';
-const response=await fetch(base+'/batches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:'Uji image produksi',versionId:0,profiles:['Ceplas-ceplos']})});
+const response=await fetch(base+'/batches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:'Hal-hal kecil dalam keseharian'})});
 if(!response.ok)throw Error('Demo job could not be queued');
 const queued=await response.json(); let done=false;
 for(let i=0;i<100;i++){const job=await (await fetch(base+'/jobs/'+queued.id)).json();if(job.status==='failed')throw Error('Demo worker job failed');if(job.status==='done'){done=true;break;}await new Promise(r=>setTimeout(r,300));}

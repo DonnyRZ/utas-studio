@@ -34,17 +34,17 @@ export function openaiFixture() {
       case 'validate_blueprint': return result({ items: (input.examples as Example[]).map(({ id }) =>
         ({ id, profile: 'Observasi', fits: true, rationale: 'Ada belokan di akhir.' })) });
       case 'plan_drafts': return result({ items: (input.slots as Slot[]).map(({ slot }) =>
-        ({ slot, angle: `Sudut ${slot}`, device: 'Kontras' })) });
+        ({ slot, angle: `Sudut ${slot}` })) });
       case 'revise_ideas': return result({ items: (input.slots as Slot[]).map(({ slot }) =>
-        ({ slot, angle: 'Timbangan rusak', device: 'Bertukar peran' })) });
+        ({ slot, angle: 'Timbangan rusak' })) });
+      case 'grade_relevance': return result({ items: (input.drafts as Slot[]).map(({ slot, text }) =>
+        ({ slot, relevant: true, reason: 'Peristiwa toko online.', evidence: text })) });
       case 'write_drafts':
         control.requests++;
         if (control.failSecondGroup && control.requests === 2) return Response.json({}, { status: 400 });
         return result({ items: (input.slots as Slot[]).map(({ slot }) => ({ slot,
           text: control.replace ? 'Timbangan rusak. Akhirnya kardus yang menimbang aku.' : posts[slot - 1] })) });
-      case 'grade_drafts': return result({ items: (input.drafts as Slot[]).map(({ slot, text }) =>
-        ({ slot, fits: true, reason: 'Kontras di akhir.', evidence: text })) });
-      case 'check_novelty': return result({ items: (input as Slot[]).map(({ slot }) =>
+      case 'check_novelty': return result({ items: (input.comparisons as Slot[]).map(({ slot }) =>
         ({ slot, repeats: false, reason: 'Punchline berbeda.' })) });
       default: throw new Error(`Permintaan tidak dikenal ${body.text.format.name}`);
     }

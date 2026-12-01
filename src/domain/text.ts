@@ -1,6 +1,17 @@
 export const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase('id')
   .replace(/[^\p{L}\p{N}\p{Extended_Pictographic}]+/gu, ' ').trim();
 export const length = (text: string) => [...text].length;
+/** Accept citation delimiters only when the enclosed text is still an exact substring. */
+export function exactQuote(text: string, evidence: string) {
+  const quote=evidence.trim();
+  if(quote && text.includes(quote))return quote;
+  const pairs=[['"','"'],['“','”'],["'","'"],['‘','’']];
+  for(const [left,right] of pairs)if(quote.startsWith(left)&&quote.endsWith(right)){
+    const inner=quote.slice(left.length,-right.length).trim();
+    if(inner && text.includes(inner))return inner;
+  }
+  return undefined;
+}
 export const splitExamples = (input: string) => input.trim()
   .split(/\r?\n(?:[ \t]*\r?\n)+|\r?\n[ \t]*---[ \t]*\r?\n/u)
   .map((text) => text.trim()).filter(Boolean);

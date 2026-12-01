@@ -8,3 +8,11 @@
 - Secrets belong in private VPS files owned by `utas-deploy`, mode 0600. Never commit or print API keys, database passwords or GitHub tokens.
 - Public ingress is the independent HTTPS edge for `utas-studio.my.id` and `www.utas-studio.my.id`. Keep the blue-green gateway, app slots and database on loopback. Routine app deployments must not recreate the HTTPS edge or remove its persistent certificate storage.
 - See [deployment operations](docs/deployment.md). Run relevant unit/integration and deployment tests when changing release behavior. Do not add UI/browser workflows or browser work to deployment jobs.
+
+## Current draft-generation scope
+
+- Generate creative Threads posts from the user's request. Reference-style application is deferred for a separate owner discussion.
+- Do not prescribe writing formulas, subject/action patterns, opening classes or quotas, required humor/punchlines, mandatory endings, or emoji/style rubrics in the generation path.
+- Check substantive relevance against the user's request using actual quoted evidence. Do not turn relevance review into a style test.
+- Keep technical validity and retry failed content while retaining accepted drafts. Similar opening syntax alone is not a rejection rule.
+- The owner required a fresh 25-topic × 25-draft real-OpenAI evaluation after correcting the earlier constrained approach. Earlier constrained runs cannot count. Use the fresh `utas_free625_test` database and `test-results/free-draft-quality` reports; no PR until 625/625 new drafts pass and repository checks pass.

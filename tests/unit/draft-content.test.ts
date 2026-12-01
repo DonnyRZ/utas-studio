@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { relevanceFailure } from '../../src/server/ai/content-check';
+import { demoCandidates } from '../../src/server/ai/demo';
+import { checkDraft } from '../../src/server/ai/draft-check';
+
+describe('relevansi tanpa rumus penulisan',()=>{
+  for(const [topic,text] of [
+    ['cari kerja susah','Hari pertama belajar cari kerja susah. Langkah pertama cari ide. Langkah kedua cari camilan.'],
+    ['One Piece mau tamat','Akhirnya nyoba One Piece mau tamat. Uang bisa dicari. Struk ongkir entah ke mana.'],
+    ['koki','Catatan kecil soal koki. Kalender penuh, tapi selalu ada satu slot kosong buat panik.'],
+  ])it('menolak topik tempelan: '+topic,()=>{
+    expect(relevanceFailure(text,{slot:1,relevant:false,evidence:'',reason:'Isi tak berkaitan.'},topic)).toBeTruthy();
+    expect(relevanceFailure(text,{slot:1,relevant:true,evidence:topic,reason:'Label saja.'},topic)).toMatch(/label topik/);
+  });
+  it('memeriksa bukti persis tanpa menetapkan bentuk tulisan',()=>{
+    const text='HRD tolong normalisasi balikin berkas lamaran setelah interview offline. Kami jobseeker, modalnya terbatas 😭';
+    const grade={slot:1,relevant:true,evidence:'balikin berkas lamaran setelah interview offline',reason:'Biaya pelamar kerja.'};
+    expect(relevanceFailure(text,grade,'cari kerja susah')).toBe('');
+    expect(relevanceFailure(text,{...grade,evidence:'"'+grade.evidence+'"'},'cari kerja susah')).toBe('');
+    expect(relevanceFailure(text,{...grade,evidence:'kutipan buatan'},'cari kerja susah')).toMatch(/kutipan persis/);
+  });
+  it('menerima keluhan, pertanyaan, daftar, dan emoji tanpa rubrik gaya',()=>{
+    for(const text of [
+      'HRD tolong kembalikan berkas lamaran. Ongkos mencetaknya berat 😭😭😭😭',
+      'Kenapa lowongan pemula meminta pengalaman tiga tahun?',
+      'Sebelum membuka dapur:\n- cek bahan\n- siapkan pesanan',
+      'Aku belum siap berpisah dengan perjalanan panjang Luffy.',
+    ])expect(checkDraft(text)).toBe('');
+    expect(checkDraft('')).toBeTruthy();
+    expect(checkDraft('a'.repeat(501))).toBeTruthy();
+  });
+});
+
+it('demo tidak menempelkan input bebas pada contoh tetap',()=>{
+  const items=Array.from({length:25},(_,i)=>demoCandidates(i+1,1,0)[0]);
+  expect(new Set(items.map(item=>item.text)).size).toBe(25);
+});
