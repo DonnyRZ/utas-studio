@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Dialog } from '../../components/dialog';
+import { Dialog, DialogActions } from '../../components/dialog';
 import { TextEditor } from '../../components/text-editor';
 import { Button, Notice } from '../../components/ui';
 import { length, splitExamples } from '../../domain/text';
@@ -27,13 +27,14 @@ export function Examples({ examples }: { examples: Example[] }) {
     {!examples.length ? <section className={`panel stack ${styles.empty}`}>
       <img className={styles.art} src="/assets/paper.webp" alt="" />
       <h2>Belum ada contoh</h2>
+      <p className="muted">Tambahkan utas yang gayanya kamu suka.</p>
       <Button tone="primary" icon="plus" onClick={() => open({ type: 'paste' })}>Tambah Contoh</Button>
-    </section> : <section className="panel stack" aria-label="Pustaka contoh">
+    </section> : <section className={`panel stack ${styles.library}`} aria-label="Pustaka contoh">
       <div className="row between"><h2>{examples.length} contoh</h2>
         <Button tone="primary" icon="plus" onClick={() => open({ type: 'paste' })}>Tambah Contoh</Button></div>
       {examples.map((example) => <article className={styles.reference} key={example.id}>
         <p>{example.text}</p>
-        <div className="row">
+        <div className={styles.referenceActions}>
           <Button icon="edit" onClick={() => open({ type: 'edit', example })}>Edit</Button>
           <Button icon="delete" tone="ghost" onClick={() => open({ type: 'delete', example })}>Hapus</Button>
         </div>
@@ -55,7 +56,7 @@ export function Examples({ examples }: { examples: Example[] }) {
         finally { setBusy(false); }
       }}>
         <label className="label">Tempel beberapa utas
-          <textarea autoFocus rows={6} value={paste} onChange={(event) => setPaste(event.target.value)}
+          <textarea rows={6} value={paste} onChange={(event) => setPaste(event.target.value)}
             placeholder="Tempel teks utas di sini…" />
         </label>
         <p className="muted">Pisahkan utas dengan baris kosong atau baris berisi tiga tanda hubung.</p>
@@ -63,9 +64,9 @@ export function Examples({ examples }: { examples: Example[] }) {
           <ol className={styles.pastePreview}>{items.slice(0, 4).map((text, index) =>
             <li key={index}>{text.length > 180 ? `${text.slice(0, 180)}…` : text}</li>)}</ol></>}
         <Notice>{invalid || error}</Notice>
-        <div className="row"><Button tone="ghost" disabled={busy} onClick={close}>Tutup panel</Button>
+        <DialogActions><Button tone="ghost" disabled={busy} onClick={close}>Tutup panel</Button>
           <Button type="submit" tone="primary" busy={busy} disabled={!items.length || !!invalid}>
-            {items.length ? `Simpan ${items.length} contoh` : 'Simpan contoh'}</Button></div>
+            {items.length ? `Simpan ${items.length} contoh` : 'Simpan contoh'}</Button></DialogActions>
       </form>
     </Dialog>}
     {modal?.type === 'edit' && <TextEditor title="Edit contoh" label="Isi utas" initial={modal.example.text}
@@ -77,7 +78,7 @@ export function Examples({ examples }: { examples: Example[] }) {
     {modal?.type === 'delete' && <Dialog title="Hapus contoh ini?" drawer={false} close={close}>
       <p>Contoh dikeluarkan dari pustaka untuk analisis berikutnya.</p>
       <Notice>{error}</Notice>
-      <div className="row"><Button disabled={busy} onClick={close}>Batal</Button>
+      <DialogActions><Button disabled={busy} onClick={close}>Batal</Button>
         <Button tone="primary" busy={busy} onClick={async () => {
           setBusy(true);
           setError('');
@@ -89,7 +90,7 @@ export function Examples({ examples }: { examples: Example[] }) {
           } catch (err) { setError((err as Error).message); }
           finally { setBusy(false); }
         }}>Hapus</Button>
-      </div>
+      </DialogActions>
     </Dialog>}
   </>;
 }

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Utas Studio', statusBarStyle: 'default' },
 };
 
-export const viewport: Viewport = { themeColor: '#fff8ec' };
+export const viewport: Viewport = { themeColor: '#fff8ec', viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return <html lang="id"><body><StudioProvider>

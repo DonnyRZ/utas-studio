@@ -21,7 +21,7 @@ export function JobStatus({ job }: { job: Job }) {
   return <section className={`panel stack ${styles.job}`} aria-label="Progres" role="status">
     <div className="row"><Spinner /><strong>{job.phase}…</strong></div>
     {!!job.total && <><progress aria-label={job.phase} value={job.completed} max={job.total} />
-      <span className="muted">{job.completed} / {job.total}</span></>}
+      <span className="muted">{job.completed} dari {job.total} {job.kind === 'analyze' ? 'contoh' : 'draf lolos'}</span></>}
   </section>;
 }
 export function Headline({ children, blue = false, id }: { children: ReactNode; blue?: boolean; id?: string }) {

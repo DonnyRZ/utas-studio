@@ -20,3 +20,10 @@
 .title { display: inline-block; position: relative; padding-bottom: 13px; width: fit-content; }
 .title::after { content: ""; position: absolute; inset: auto auto 1px 35%; height: 6px; width: 33%; border-radius: 50%; background: #f24937; transform: rotate(-2deg); }
 .titleBlue::after { left: 10%; background: #438fff; width: 36%; }
+
+@media (max-width: 700px) {
+  .button { min-height: 44px; padding: .55rem .72rem; }
+  .title { padding-bottom: 10px; }
+  .title::after { height: 4px; }
+  .job progress { height: 12px; }
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Dialog } from '../../components/dialog';
+import { Dialog, DialogActions } from '../../components/dialog';
 import { Button, Notice } from '../../components/ui';
 import { length } from '../../domain/text';
 import type { Blueprint, Version } from '../../domain/types';
@@ -26,6 +26,7 @@ export function Preview({ blueprint, id, active, close }: {
   return <Dialog title={editing ? 'Edit dan simpan gaya' : 'Pratinjau blueprint'} close={dismiss}>
     {versionNotice}
     {!editing ? <>
+      <img className={styles.previewArt} src="/assets/notebook.webp" alt="" />
       <div className="row">
         {active && <span className="chip">Versi {active.id} · Aktif</span>}
         <span className="chip">Versi baru · Pratinjau</span>
@@ -36,8 +37,8 @@ export function Preview({ blueprint, id, active, close }: {
         <ul>{blueprint.checks.map((check) => <li key={check.id}>#{check.id} · {check.profile || 'Belum cocok'} · {check.rationale}</li>)}</ul>
       </details> : <p className="muted">Belum ada hasil validasi terpisah. Tinjau aturan sebelum menyimpan.</p>}
       <Profiles profiles={blueprint.profiles} />
-      <div className="row"><Button tone="ghost" onClick={close}>Tutup pratinjau</Button>
-        <Button tone="primary" icon="edit" onClick={() => setEditing(true)}>Edit dan simpan</Button></div>
+      <DialogActions><Button tone="ghost" onClick={close}>Tutup pratinjau</Button>
+        <Button tone="primary" icon="edit" onClick={() => setEditing(true)}>Edit dan simpan</Button></DialogActions>
     </> : <form className="stack" onSubmit={async (event) => {
       event.preventDefault();
       if (busy) return;
@@ -66,10 +67,10 @@ export function Preview({ blueprint, id, active, close }: {
             }} /></label>)}
       </fieldset>)}
       <Notice>{error}</Notice>
-      <div className="row"><Button tone="ghost" disabled={busy} onClick={dismiss}>Kembali ke pratinjau</Button>
+      <DialogActions><Button tone="ghost" disabled={busy} onClick={dismiss}>Kembali ke pratinjau</Button>
         <Button tone="primary" type="submit" busy={busy} disabled={profiles.some(({ name, instructions }) =>
           !name.trim() || length(name.trim()) > 80 || instructions.some((value) => !value.trim() || length(value.trim()) > 600))}>
-          {active ? 'Simpan versi baru' : 'Simpan Gaya'}</Button></div>
+          {active ? 'Simpan versi baru' : 'Simpan Gaya'}</Button></DialogActions>
     </form>}
   </Dialog>;
 }

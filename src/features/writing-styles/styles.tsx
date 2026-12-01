@@ -9,9 +9,13 @@ import { Examples } from './examples';
 import styles from './styles.module.css';
 
 export function WritingStyles() {
-  const { studio } = useStudio();
+  const { studio, job } = useStudio();
+  const blueprintFirst = !!studio?.active || job?.kind === 'analyze' || !!studio?.analysis;
   return <Gate>{studio && <section className="stack" aria-labelledby="style-heading">
     <div className="row"><Headline blue id="style-heading">Gaya Penulisan</Headline><Spark className={styles.spark} /></div>
-    <div className={styles.columns}><Examples examples={studio.examples} /><BlueprintPanel data={studio} /></div>
+    <div className={styles.columns} data-blueprint-first={blueprintFirst}>
+      <div className={styles.libraryColumn}><Examples examples={studio.examples} /></div>
+      <div className={styles.blueprintColumn}><BlueprintPanel data={studio} /></div>
+    </div>
   </section>}</Gate>;
 }

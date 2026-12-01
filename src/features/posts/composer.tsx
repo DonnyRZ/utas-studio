@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button, Headline, Notice } from '../../components/ui';
-import { Spark } from '../../components/icons';
+import { Icon, Spark } from '../../components/icons';
 import { length } from '../../domain/text';
 import type { Batch, Job } from '../../domain/types';
 import { FREE_WRITING } from '../../domain/free-writing';
@@ -17,15 +17,16 @@ export function Composer({ initial, openHistory }: { initial: string; openHistor
   const [topic, setTopic] = useState(initial || (demo ? DEMO_TOPIC : ''));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  return <section aria-labelledby="post-heading">
+  const demoMismatch = demo && topic.trim() !== DEMO_TOPIC;
+  return <section className={styles.create} aria-labelledby="post-heading">
     <div className={`row between ${styles.heading}`}>
       <div className="row"><Headline id="post-heading">Mau bahas apa hari ini?</Headline><Spark className={styles.spark} /></div>
-      <Button tone="ghost" icon="history" onClick={openHistory}>Riwayat</Button>
+      <Button tone="ghost" className={styles.desktopHistory} icon="history" onClick={openHistory}>Riwayat</Button>
     </div>
     <form className={styles.composer} onSubmit={async (event) => {
       event.preventDefault();
       if (busy || job) return;
-      if (demo && topic.trim() !== DEMO_TOPIC) {
+      if (demoMismatch) {
         setError(DEMO_EXPLANATION);
         return;
       }
@@ -41,18 +42,25 @@ export function Composer({ initial, openHistory }: { initial: string; openHistor
       finally { setBusy(false); }
     }}>
       <div className={styles.fields}>
-        <label htmlFor="topic" className="sr">Topik postingan</label>
-        <textarea id="topic" placeholder="Misalnya, suka dukanya jualan online…" value={topic} inputMode="text"
+        <label htmlFor="topic" className={styles.topicLabel}>Topik postingan</label>
+        <textarea id="topic" placeholder="Misalnya, susahnya cari kerja pertama…" value={topic} inputMode="text"
           onChange={(event) => { setTopic(event.target.value); setError(''); }} />
-        <div className="row between">
-          <span className="chip">{FREE_WRITING}</span>
-          <Button tone="primary" icon="arrow" type="submit" busy={busy}
+        <div className={styles.composeActions}>
+          <span className="chip"><Icon name="edit" />{FREE_WRITING}</span>
+          {demoMismatch && <Button className={styles.demoReset} tone="blue" onClick={() => {
+            setTopic(DEMO_TOPIC);
+            setError('');
+          }}>Pakai topik demo</Button>}
+          <Button tone="primary" className={styles.generate} icon="arrow" type="submit" busy={busy}
             disabled={!topic.trim() || !!job || length(topic.trim()) > 1000}>{demo ? 'Lihat 25 contoh' : 'Buat 25 postingan'}</Button>
         </div>
-        {demo && <p>{DEMO_EXPLANATION}</p>}
+        {demo && !error && <p className="notice info">{DEMO_EXPLANATION}</p>}
         <Notice>{length(topic.trim()) > 1000 ? 'Topik maksimal 1.000 karakter.' : error}</Notice>
       </div>
-      <img src="/assets/pencil.webp" className={styles.pencil} alt="" />
+      <picture className={styles.pencil}>
+        <source media="(max-width: 700px)" srcSet="/assets/mobile-pencil.webp" />
+        <img src="/assets/pencil.webp" alt="" />
+      </picture>
     </form>
   </section>;
 }

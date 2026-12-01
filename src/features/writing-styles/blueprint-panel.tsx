@@ -16,26 +16,51 @@ export function BlueprintPanel({ data }: { data: Studio }) {
   const [error, setError] = useState('');
   const { examples, active, analysis } = data;
   const ready = !job && analysis?.status === 'done' && analysis.result ? analysis : null;
-  const failure = !job && analysis?.status === 'failed' ? analysis.error : null;
-  return <section className={`panel stack ${active ? '' : styles.empty}`} aria-label="Blueprint">
-    {active ? <div className="row between"><h2>Blueprint</h2><span className="chip">Versi {active.id} · Aktif</span></div>
-      : <><img src="/assets/notebook.webp" className={styles.art} alt="" /><h2>Blueprint belum dibuat</h2></>}
-    {active && <img src="/assets/style-girl.webp" className={styles.styleArt} alt="" />}
-    {examples.length === 1 && <p className="muted">Tambahkan satu contoh lagi untuk mulai.</p>}
-    <Notice>{error || failure}</Notice>
-    {job?.kind === 'analyze' && <JobStatus job={job} />}
-    <div className="row">
-      {ready && <Button tone="blue" icon="arrow" onClick={() => setPreview(true)}>Buka pratinjau</Button>}
-      {!!examples.length && <Button icon="refresh" tone={active || ready ? 'secondary' : 'primary'}
-        disabled={examples.length < 2 || !!job} busy={busy} onClick={async () => {
-          setBusy(true);
-          setError('');
-          try { start(await api<Job>('analyze', 'POST', {})); }
-          catch (err) { setError((err as Error).message); }
-          finally { setBusy(false); }
-        }}>{failure ? 'Coba lagi' : active ? 'Perbarui Blueprint' : 'Buat Blueprint'}</Button>}
-    </div>
-    {active && <Profiles profiles={active.blueprint.profiles} />}
+  const failure = error || (!job && analysis?.status === 'failed' ? analysis.error : null);
+  const analyzing = job?.kind === 'analyze' ? job : null;
+
+  const analyze = async () => {
+    setBusy(true);
+    setError('');
+    try { start(await api<Job>('analyze', 'POST', {})); }
+    catch (err) { setError((err as Error).message); }
+    finally { setBusy(false); }
+  };
+
+  return <section className="stack" aria-label="Blueprint">
+    {analyzing && <div className={`panel stack ${styles.analysis}`}>
+      <img className={styles.analysisArt} src="/assets/paper.webp" alt="" />
+      <h2>Menganalisis contoh</h2>
+      <JobStatus job={analyzing} />
+    </div>}
+    {failure && <div className={`panel stack ${styles.analysis}`}>
+      <img className={styles.analysisArt} src="/assets/paper.webp" alt="" />
+      <h2>Analisis belum berhasil</h2>
+      <p>{examples.length} contoh tetap tersimpan.</p>
+      <Notice>{failure}</Notice>
+      <Button icon="refresh" tone="primary" busy={busy} disabled={examples.length < 2 || !!job}
+        onClick={() => void analyze()}>Coba lagi</Button>
+    </div>}
+    {(active || !analyzing && !failure) && <div className={`panel stack ${active ? '' : styles.empty}`}>
+      {active ? <>
+        <div className={styles.activeHead}>
+          <div className="stack"><h2>Blueprint</h2><div><span className="chip">Versi {active.id} · Aktif</span></div></div>
+          <img src="/assets/style-girl.webp" className={styles.styleArt} alt="" />
+        </div>
+        <Profiles profiles={active.blueprint.profiles} />
+      </> : <div className={styles.blankBlueprint}>
+        <img src="/assets/notebook.webp" className={styles.art} alt="" />
+        <h2>Blueprint belum dibuat</h2>
+      </div>}
+      {examples.length === 1 && <p className="muted">Tambahkan satu contoh lagi untuk mulai.</p>}
+      {!analyzing && !failure && (ready || examples.length > 0) && <div className={styles.blueprintActions}>
+        {ready && <Button tone="blue" icon="arrow" onClick={() => setPreview(true)}>Buka pratinjau</Button>}
+        {!!examples.length && <Button icon="refresh" tone={ready ? 'secondary' : 'primary'}
+          disabled={examples.length < 2 || !!job} busy={busy} onClick={() => void analyze()}>
+          {active ? 'Perbarui Blueprint' : 'Buat Blueprint'}</Button>}
+      </div>}
+      {active && <p className={`muted ${styles.deferred}`}>Penerapan ke draf ditunda.</p>}
+    </div>}
     {preview && ready?.result && <Preview id={ready.id} blueprint={ready.result} active={active} close={() => setPreview(false)} />}
   </section>;
 }
