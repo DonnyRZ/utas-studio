@@ -17,6 +17,7 @@
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
 body { min-width: 280px; }
+html:has(dialog[open]) { overflow: hidden; }
 h1, h2, h3 { letter-spacing: -.045em; line-height: 1.05; }
 h1 { font-size: clamp(2.4rem, 5.6vw, 4.7rem); font-weight: 900; }
 h2 { font-size: clamp(1.45rem, 2.8vw, 2.15rem); font-weight: 850; }
@@ -43,5 +44,22 @@ textarea::placeholder { color: #606985; }
 .notice { background: #fff0d6; color: #673215; border-radius: 12px; padding: 11px 13px; overflow-wrap: anywhere; }
 .notice.info { background: var(--sky); color: var(--ink); }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 620px) { .workspace { width: calc(100% - 28px); padding-top: 23px; } }
+@media (max-width: 700px) {
+  :root {
+    --mobile-gutter: clamp(14px, 4vw, 24px);
+    --mobile-nav-height: 65px;
+    --mobile-content-width: calc(100% - max(var(--mobile-gutter), env(safe-area-inset-left)) - max(var(--mobile-gutter), env(safe-area-inset-right)));
+  }
+  html { scroll-padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom)); }
+  .workspace {
+    width: var(--mobile-content-width);
+    padding: 23px 0 calc(var(--mobile-nav-height) + 18px + env(safe-area-inset-bottom));
+  }
+  body:has(#topic:focus) .workspace { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  h1 { font-size: clamp(2rem, 9.5vw, 3.4rem); }
+  h2 { font-size: clamp(1.3rem, 5.8vw, 1.8rem); }
+  .stack { gap: 12px; }
+  .panel { border-radius: 18px; }
+  .chip { border-radius: 20px; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::after, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

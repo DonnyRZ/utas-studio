@@ -1,10 +1,12 @@
 .columns { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+.libraryColumn, .blueprintColumn { min-width: 0; }
 .empty { align-content: center; justify-items: center; text-align: center; min-height: 370px; }
 .art { width: 204px; height: 155px; object-fit: contain; mix-blend-mode: multiply; }
 .styleArt { width: min(100%, 240px); margin-inline: auto; mix-blend-mode: multiply; }
 .spark { color: var(--red); }
 .reference { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 12px; border-top: 1px solid var(--line); padding-top: 13px; }
 .reference p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10em; overflow: auto; }
+.referenceActions, .blueprintActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .profile { border-top: 1px solid var(--line); padding-top: 11px; overflow-wrap: anywhere; }
 .profile summary { cursor: pointer; font-weight: 800; }
 .profile summary span { margin-left: 5px; }
@@ -15,5 +17,33 @@
 .pastePreview { list-style: none; display: grid; gap: 7px; padding: 0; margin: 0; }
 .pastePreview li { background: var(--sky); padding: 10px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .guide { min-width: 0; margin: 0; padding: 14px; background: #f6f9ff; border: 1px solid var(--line); border-radius: 13px; }
-@media(max-width: 940px) { .reference { grid-template-columns: 1fr; } }
-@media(max-width: 670px) { .columns { grid-template-columns: 1fr; } .empty { min-height: 285px; } }
+.activeHead, .blankBlueprint { display: grid; justify-items: center; gap: 9px; }
+.activeHead > div { justify-self: stretch; }
+.previewArt, .analysisArt, .deferred { display: none; }
+@media (min-width: 701px) and (max-width: 940px) { .reference { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .columns[data-blueprint-first=true] .blueprintColumn { grid-row: 1; }
+  .spark { width: 32px; height: 37px; }
+  .empty { min-height: 0; padding: 16px; }
+  .empty > button { width: 100%; }
+  .art { width: min(57vw, 210px); height: 136px; }
+  .blankBlueprint { width: 100%; grid-template-columns: minmax(70px, 35%) minmax(0, 1fr); align-items: center; text-align: left; }
+  .blankBlueprint .art { width: 100%; height: 74px; }
+  .blankBlueprint h2 { font-size: 1.22rem; }
+  .activeHead { grid-template-columns: minmax(0, 1fr) minmax(80px, 43%); align-items: center; }
+  .styleArt { max-height: 104px; object-fit: contain; }
+  .deferred { display: block; font-size: .84rem; }
+  .blueprintActions { display: grid; width: 100%; }
+  .reference { grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 14px; padding: 11px; }
+  .referenceActions { display: grid; grid-template-columns: 1fr 1fr; }
+  .referenceActions button:last-child { color: var(--red-hover); }
+  .profile { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 0; }
+  .profile summary { padding: 11px; min-height: 44px; background: var(--sky); }
+  .profile > :not(summary) { margin-inline: 11px; }
+  .profile > :last-child { margin-bottom: 11px; }
+  .profile dl > div + div { border-top: 1px solid var(--line); padding-top: 8px; }
+  .previewArt, .analysisArt { display: block; width: 88px; height: 65px; object-fit: contain; mix-blend-mode: multiply; }
+  .analysisArt { margin-inline: auto; }
+  .analysis h2, .analysis > p:not([role]) { text-align: center; }
+}

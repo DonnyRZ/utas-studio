@@ -33,8 +33,8 @@ test('impor, tutup-buka, kelola contoh, analisis, simpan, dan perbarui versi', a
   await page.route('**/api/analyze', (route) => route.fulfill({ status: 502, json: { error: 'Simulasi analisis gagal.' } }),
     { times: 1 });
   await first.click();
-  await expect(page.getByRole('alert')).toContainText('Simulasi analisis gagal.');
-  await first.click();
+  await expect(page.getByRole('region', { name: 'Blueprint' }).getByRole('alert')).toContainText('Simulasi analisis gagal.');
+  await page.getByRole('button', { name: 'Coba lagi' }).click();
   await expect(page.getByRole('region', { name: 'Blueprint' }).getByRole('status')).toBeVisible();
   await page.getByRole('button', { name: 'Buka pratinjau' }).click();
   await expect(page.getByRole('dialog', { name: 'Pratinjau blueprint' })).toBeVisible();
@@ -64,7 +64,7 @@ test('buat 25 draf, edit, salin, ganti, buka riwayat, dan lengkapi tampilan pars
   await expect(page.getByRole('button', { name: /^Pilih gaya:/ })).toHaveCount(0);
   await expect(page.getByText('Kreatif bebas', {exact:true})).toBeVisible();
   await generate.click();
-  await expect(page.getByRole('heading', { name: 'Menyiapkan draf' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sedang membuat draf' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '25 draf siap' })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(25);
 

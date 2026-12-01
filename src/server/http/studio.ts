@@ -25,8 +25,9 @@ export async function examplesRoute(request: Request, rawId?: string) {
   }
   const parsed = id.safeParse(rawId);
   if (parsed.success && (request.method === 'PATCH' || request.method === 'DELETE')) {
-    const input = await body<{ revision: number; text?: string }>(request, request.method === 'PATCH'
-      ? z.object({ revision, text: text(2000) }) : z.object({ revision, text: z.undefined() }));
+    const input: { revision: number; text?: string } = request.method === 'PATCH'
+      ? await body(request, z.object({ revision, text: text(2000) }))
+      : await body(request, z.object({ revision }));
     await updateExample(parsed.data, input.revision, input.text);
     return { examples: await listExamples() };
   }

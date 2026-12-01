@@ -7,6 +7,7 @@ import styles from './header.module.css';
 
 type StudioState = {
   studio: Studio | null; job: Job | null; batch: Batch | null; setBatch: (batch: Batch | null) => void;
+  historyOpen: boolean; setHistoryOpen: (open: boolean) => void;
   error: string; refresh: () => Promise<Studio>; start: (job: Job) => void; notify: (message: string) => void;
 };
 const Context = createContext<StudioState | null>(null);
@@ -16,6 +17,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [studio, setStudio] = useState<Studio | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,7 +81,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; clearTimeout(handle); };
   }, [jobId, notify, refresh]);
 
-  return <Context.Provider value={{ studio, job, batch, setBatch, error, refresh, start, notify }}>
+  return <Context.Provider value={{ studio, job, batch, setBatch, historyOpen, setHistoryOpen, error, refresh, start, notify }}>
     {children}<div className={styles.toast} role="status" hidden={!toast}>{toast}</div>
   </Context.Provider>;
 }

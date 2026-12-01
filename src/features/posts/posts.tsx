@@ -8,8 +8,7 @@ import { History } from './history';
 import { Results } from './results';
 
 export function Posts() {
-  const { studio, batch, setBatch } = useStudio();
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const { studio, batch, setBatch, historyOpen, setHistoryOpen } = useStudio();
   const [priorTopic, setPriorTopic] = useState('');
   const openHistory = () => setHistoryOpen(true);
   return <Gate>{studio && <>
