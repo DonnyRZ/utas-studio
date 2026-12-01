@@ -1,0 +1,2 @@
+.entry { font-size: .85rem; padding: 8px 12px; }
+.help { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 10px; }
