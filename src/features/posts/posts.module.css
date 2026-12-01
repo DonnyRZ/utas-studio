@@ -2,12 +2,12 @@
 .spark { color: var(--blue); flex: 0 0 45px; }
 .composer { display: grid; grid-template-columns: minmax(0, 7fr) minmax(195px, 3fr); gap: clamp(14px, 2.5vw, 34px); }
 .fields { min-width: 0; display: grid; gap: 15px; }
-.quantity { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: .95rem; font-weight: 750; }
+.composeMeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.quantity { display: flex; align-items: center; gap: 8px; font-size: .95rem; font-weight: 750; }
 .quantity select { min-width: 74px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: white; color: var(--ink); font: inherit; }
-.quantity span { font-size: .8rem; font-weight: 500; }
 .fields textarea { min-height: clamp(220px, 29vw, 380px); padding: clamp(16px, 2.5vw, 25px); border-radius: 23px; font-size: clamp(1.08rem, 2vw, 1.35rem); }
 .topicLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.composeActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.composeActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .pencil img { width: 100%; height: 100%; max-height: 465px; min-height: 290px; border-radius: 23px; object-fit: cover; object-position: center; }
 .resultHead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 12px; align-items: end; }
 .resultContent { grid-column: 1; }
@@ -51,7 +51,8 @@
   .fields textarea { min-height: clamp(140px, 24dvh, 237px); padding: 14px; font-size: 1rem; border-radius: 17px; }
   .create:has(form:focus-within) .fields textarea { min-height: 98px; }
   .composeActions { display: grid; justify-content: stretch; gap: 10px; align-items: stretch; }
-  .composeActions > :global(.chip) { justify-self: start; }
+  .quantity { font-size: .85rem; }
+  .quantity select { min-width: 59px; padding-inline: 8px; }
   .generate, .demoReset { display: flex; width: 100%; min-height: 52px; }
   .demoReset { min-height: 44px; }
   .resultHead { grid-template-columns: minmax(0, 1fr) minmax(76px, 39%); gap: 4px 8px; align-items: center; }
