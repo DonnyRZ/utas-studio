@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Batch, Job, Studio } from '../../domain/types';
+import { retainBatchScope } from '../../domain/batch-routes';
 import { api } from './api';
 import styles from './header.module.css';
 
@@ -66,7 +67,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const updated = result.batchId ? await api<Batch>(`batches/${result.batchId}`) : null;
         const state = await refresh();
         if (!alive) return;
-        if (updated) setBatch((shown) => !shown || shown.id === updated.id ? updated : shown);
+        if (updated) setBatch((shown) => !shown || shown.id === updated.id ? retainBatchScope(updated, shown) : shown);
         setJob(state.running?.id !== jobId ? state.running : null);
         if (result.kind === 'replace') notify(result.error ?? 'Draf diganti.');
         if (result.kind === 'analyze' && result.status === 'done') notify('Pratinjau blueprint siap.');

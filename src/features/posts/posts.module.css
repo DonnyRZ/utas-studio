@@ -3,6 +3,12 @@
 .composer { display: grid; grid-template-columns: minmax(0, 7fr) minmax(195px, 3fr); gap: clamp(14px, 2.5vw, 34px); }
 .fields { min-width: 0; display: grid; gap: 15px; }
 .composeMeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.styleChoice { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: min(60%, 360px); padding-inline: 9px 3px; background: var(--sky); border-radius: 13px; }
+.styleChoice svg { flex: 0 0 16px; width: 16px; height: 16px; }
+.styleChoice select { width: 100%; min-width: 0; min-height: 44px; padding: 5px 0; border: 0; color: var(--ink); background: transparent; font: inherit; font-size: .84rem; font-weight: 750; text-overflow: ellipsis; }
+.styleChoice:has(select:focus-visible) { outline: 3px solid #315dff; outline-offset: 3px; }
+.styleChoice select:focus-visible { outline: 0; }
+.manageStyles { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; margin-top: -6px; font-size: .84rem; font-weight: 750; color: var(--blue-hover); }
 .quantity { display: flex; align-items: center; gap: 8px; font-size: .95rem; font-weight: 750; }
 .quantity select { min-width: 74px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: white; color: var(--ink); font: inherit; }
 .fields textarea { min-height: clamp(220px, 29vw, 380px); padding: clamp(16px, 2.5vw, 25px); border-radius: 23px; font-size: clamp(1.08rem, 2vw, 1.35rem); }
@@ -53,6 +59,8 @@
   .composeActions { display: grid; justify-content: stretch; gap: 10px; align-items: stretch; }
   .quantity { font-size: .85rem; }
   .quantity select { min-width: 59px; padding-inline: 8px; }
+  .styleChoice { flex: 1; max-width: calc(100% - 150px); border-radius: 20px; }
+  .styleChoice select { font-size: 1rem; }
   .generate, .demoReset { display: flex; width: 100%; min-height: 52px; }
   .demoReset { min-height: 44px; }
   .resultHead { grid-template-columns: minmax(0, 1fr) minmax(76px, 39%); gap: 4px 8px; align-items: center; }
@@ -66,7 +74,6 @@
   .resultTopic { grid-column: 1 / -1; }
   .resultTopic .mobileNew { margin-inline-start: auto; }
   .resultTopic { overflow-wrap: anywhere; }
-  .resultTopic > :global(.chip):nth-child(2) { display: none; }
   .progressTopic { display: inline-flex; grid-column: 1 / -1; justify-self: start; }
   .progressTopic ~ .resultTopic { display: none; }
   .mobileNew { display: inline-flex; }

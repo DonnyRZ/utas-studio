@@ -12,9 +12,11 @@ export function exactQuote(text: string, evidence: string) {
   }
   return undefined;
 }
-export const splitExamples = (input: string) => input.trim()
-  .split(/\r?\n(?:[ \t]*\r?\n)+|\r?\n[ \t]*---[ \t]*\r?\n/u)
-  .map((text) => text.trim()).filter(Boolean);
+export const splitExamples = (input: string) => {
+  const separator = /\r?\n[ \t]*---[ \t]*\r?\n/u;
+  return input.trim().split(separator.test(input) ? separator : /\r?\n(?:[ \t]*\r?\n)+/u)
+    .map(text => text.trim()).filter(Boolean);
+};
 
 const segmenter = new Intl.Segmenter('id', { granularity: 'grapheme' });
 export function metrics(text: string) {

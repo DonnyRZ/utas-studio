@@ -9,7 +9,9 @@ import { Profiles } from './profiles';
 import { Preview } from './preview';
 import styles from './styles.module.css';
 
-export function BlueprintPanel({ data }: { data: Studio }) {
+export function BlueprintPanel({ data, libraryId, onChanged }: {
+  data: Studio; libraryId: number; onChanged?: () => Promise<unknown>;
+}) {
   const { start, job } = useStudio();
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -17,12 +19,12 @@ export function BlueprintPanel({ data }: { data: Studio }) {
   const { examples, active, analysis } = data;
   const ready = !job && analysis?.status === 'done' && analysis.result ? analysis : null;
   const failure = error || (!job && analysis?.status === 'failed' ? analysis.error : null);
-  const analyzing = job?.kind === 'analyze' ? job : null;
+  const analyzing = job?.kind === 'analyze' && job.libraryId === libraryId ? job : null;
 
   const analyze = async () => {
     setBusy(true);
     setError('');
-    try { start(await api<Job>('analyze', 'POST', {})); }
+    try { start(await api<Job>(`styles/${libraryId}/analyze`, 'POST', {})); }
     catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   };
@@ -59,8 +61,9 @@ export function BlueprintPanel({ data }: { data: Studio }) {
           disabled={examples.length < 2 || !!job} busy={busy} onClick={() => void analyze()}>
           {active ? 'Perbarui Blueprint' : 'Buat Blueprint'}</Button>}
       </div>}
-      {active && <p className={`muted ${styles.deferred}`}>Penerapan ke draf ditunda.</p>}
+      {active && <p className="muted">Pilih gaya ini saat membuat postingan. Referensi membantu penyampaian, topikmu tetap menentukan isi.</p>}
     </div>}
-    {preview && ready?.result && <Preview id={ready.id} blueprint={ready.result} active={active} close={() => setPreview(false)} />}
+    {preview && ready?.result && <Preview id={ready.id} blueprint={ready.result} active={active} close={() => setPreview(false)}
+      basePath={`styles/${libraryId}/blueprint`} onChanged={onChanged} />}
   </section>;
 }

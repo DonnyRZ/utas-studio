@@ -2,8 +2,9 @@ import { z } from 'zod';
 import { readJob } from '../../../server/db/jobs';
 import { Problem } from '../../../server/errors';
 import { batchesRoute } from '../../../server/http/batches';
-import { analyze, examplesRoute, readStudio, saveBlueprint } from '../../../server/http/studio';
+import { readStudio } from '../../../server/http/studio';
 import { sameOrigin } from '../../../server/http/validation';
+import { librariesRoute } from '../../../server/http/style-libraries';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,10 +17,11 @@ async function api(request: Request, context: { params: Promise<{ path: string[]
     const [resource, ...parts] = path;
     let result;
     if (resource === 'state' && request.method === 'GET' && !parts.length) result = await readStudio();
-    else if (resource === 'examples' && parts.length < 2) result = await examplesRoute(request, parts[0]);
-    else if (resource === 'analyze' && request.method === 'POST' && !parts.length) result = await analyze();
-    else if (resource === 'blueprint' && request.method === 'POST' && !parts.length) result = await saveBlueprint(request);
+    else if (['examples', 'analyze', 'blueprint'].includes(resource) && request.method !== 'GET') {
+      throw new Problem(409, 'Pustaka gaya sudah diperbarui. Muat ulang aplikasi lalu pilih atau buat gaya di Gaya Penulisan. Contoh lama tetap tersimpan.');
+    }
     else if (resource === 'batches') result = await batchesRoute(request, parts);
+    else if (resource === 'styles') result = await librariesRoute(request, parts);
     else if (resource === 'jobs' && request.method === 'GET' && parts.length === 1 && z.uuid().safeParse(parts[0]).success) {
       result = await readJob(parts[0]);
     } else throw new Problem(404, 'Halaman tidak ditemukan.');

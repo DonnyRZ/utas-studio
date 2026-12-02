@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { relevanceFailure } from '../../src/server/ai/content-check';
+import { colonFailure, colonOccurrences } from '../../src/server/ai/colon-check';
 import { demoCandidates } from '../../src/server/ai/demo';
 import { checkDraft } from '../../src/server/ai/draft-check';
 
@@ -29,10 +30,16 @@ describe('relevansi tanpa rumus penulisan',()=>{
     expect(checkDraft('')).toBeTruthy();
     expect(checkDraft('a'.repeat(501))).toBeTruthy();
   });
-  it.each(['Rencana hari ini: masak.', 'Dapur sibuk; pesanan datang.', 'Koki siap—kompor belum.'])(
+  it.each(['Dapur sibuk; pesanan datang.', 'Koki siap—kompor belum.'])(
     'menolak tanda baca yang dilarang pemilik pada %s', text => {
-      expect(checkDraft(text)).toMatch(/titik dua, titik koma, atau em dash/);
+      expect(checkDraft(text)).toMatch(/titik koma atau em dash/);
     });
+  it('tetap menolak titik dua pada judul melalui pemeriksaan makna terpisah',()=>{
+    const text='Rencana hari ini: masak.';
+    expect(checkDraft(text)).toBe('');
+    expect(colonFailure(text,{slot:1,valid:false,proofValid:true,reason:'Label adalah judul, bukan pembicara.',returnedSlots:[1],
+      colons:colonOccurrences(text).map(item=>({...item,kind: 'other' as const,reason:'Label adalah judul.'}))})).toMatch(/judul/);
+  });
   it('tetap menerima tanda baca lain tanpa menetapkan rumus tulisan', () => {
     expect(checkDraft('Pulang-pergi ke pasar, kok bahan habis lagi? 😭')).toBe('');
   });

@@ -9,11 +9,15 @@ source "$ops/config.sh"
 [[ $(docker image inspect "$APP_IMAGE" --format '{{.Id}}') == "$EXPECTED_IMAGE_ID" ]] || exit 65
 [[ $(docker image inspect "$APP_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') == "$RELEASE_SHA" ]] || exit 65
 [[ $(docker image inspect "$APP_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.source"}}') == https://github.com/DonnyRZ/utas-studio ]] || exit 65
+[[ $(docker image inspect "$APP_IMAGE" --format '{{index .Config.Labels "io.utas-studio.queue-protocol"}}') == 2 ]] || {
+  echo 'Image queue protocol is incompatible. A pre-style rollback requires planned maintenance; active release left unchanged.' >&2
+  exit 78
+}
 exec 9>"$site/deploy.lock"; flock -n 9 || exit 75
 scratch=$(mktemp -d "$site/.deploy.XXXXXX")
 export APP_IMAGE RELEASE_SHA GATEWAY_DIR="$site/gateway" DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g)
 source "$ops/gateway.sh"
-old=''; slot=blue; switched=false; committed=false; started=false
+old=''; slot=blue; switched=false; committed=false; started=false; old_worker_stopped=false
 markers=(active-image active-commit active-slot rollback-image rollback-commit)
 for marker in "${markers[@]}"; do
   [[ ! -f "$site/$marker" ]] || cp "$site/$marker" "$scratch/$marker"
@@ -39,7 +43,27 @@ finish() {
         rm -f -- "$site/$marker.next"
       done
     fi
-    if $started; then "${compose[@]}" stop --timeout 330 >/dev/null || true; "${compose[@]}" rm -f >/dev/null || true; fi
+    if $started; then
+      if "${compose[@]}" stop --timeout 330 >/dev/null; then
+        # A briefly exposed candidate may have accepted work that the previous
+        # worker cannot understand. Settle both application and broker records
+        # before that worker can consume the shared queue again.
+        if ! docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+          --cap-drop ALL --security-opt no-new-privileges --env-file "$RUNTIME_ENV_FILE" \
+          "$APP_IMAGE" node ops/cancel-rollback.mjs; then
+          echo 'Rollback jobs could not be settled; previous worker remains stopped.' >&2
+          safe=false
+        fi
+        if $safe; then "${compose[@]}" rm -f >/dev/null || true; fi
+      else
+        echo 'Candidate did not stop safely; previous worker remains stopped.' >&2
+        safe=false
+      fi
+    fi
+    if $old_worker_stopped && $safe; then
+      docker compose --env-file "$COMPOSE_ENV_FILE" -p "utas-prod-$old" -f "$ops/compose.yaml" start worker \
+        || echo 'Previous worker could not restart; manual recovery required.' >&2
+    fi
   fi
   rm -rf -- "$scratch"
   bash "$ops/cleanup.sh" || echo 'Scoped image cleanup deferred.' >&2
@@ -64,6 +88,13 @@ backup="$site/backups/$(date -u +%Y%m%dT%H%M%SZ)-$RELEASE_SHA.dump"
 docker exec utas-prod-postgres pg_dump -U utas_admin -d utas_studio --format=custom > "$backup.tmp"
 docker exec -i utas-prod-postgres pg_restore --list < "$backup.tmp" >/dev/null
 mv "$backup.tmp" "$backup"
+# Consumers share one pg-boss queue. Never let the previous worker claim jobs
+# accepted by the new application. Keep the previous web serving while its
+# worker finishes current work; failures below restore that same worker.
+if [[ -n "$old" ]]; then
+  old_worker_stopped=true
+  docker compose --env-file "$COMPOSE_ENV_FILE" -p "utas-prod-$old" -f "$ops/compose.yaml" stop --timeout 330 worker
+fi
 # Migration failures retain the active release and its database backup. Never auto-restore a live DB.
 docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
   --cap-drop ALL --security-opt no-new-privileges --env-file "$MIGRATE_ENV_FILE" \

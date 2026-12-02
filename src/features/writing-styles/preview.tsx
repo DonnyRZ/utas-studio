@@ -10,8 +10,9 @@ import { useStudio } from '../studio/provider';
 import { Profiles } from './profiles';
 import styles from './styles.module.css';
 
-export function Preview({ blueprint, id, active, close }: {
+export function Preview({ blueprint, id, active, close, basePath, onChanged }: {
   blueprint: Blueprint; id: string; active: Version | null; close: () => void;
+  basePath: `styles/${number}/blueprint`; onChanged?: () => Promise<unknown>;
 }) {
   const { refresh, notify } = useStudio();
   const [editing, setEditing] = useState(false);
@@ -45,8 +46,8 @@ export function Preview({ blueprint, id, active, close }: {
       setBusy(true);
       setError('');
       try {
-        await api('blueprint', 'POST', { jobId: id, profiles });
-        await refresh();
+        await api(basePath, 'POST', { jobId: id, profiles });
+        await (onChanged ?? refresh)();
         notify('Gaya aktif tersimpan.');
         close();
       } catch (err) { setError((err as Error).message); }

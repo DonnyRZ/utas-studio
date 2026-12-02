@@ -19,7 +19,7 @@ test('jumlah utas mobile dapat dipilih dan target hasil mengikuti pilihan', asyn
   await expect(quantity.locator('option')).toHaveCount(25);
   await expect(page.getByText('Maksimal 25 sekali buat')).toHaveCount(0);
   const [badge, select] = await Promise.all([
-    page.getByText('Kreatif bebas', { exact: true }).boundingBox(),
+    page.getByRole('combobox', { name: 'Gaya penulisan' }).boundingBox(),
     quantity.boundingBox(),
   ]);
   expect(badge && select && badge.x + badge.width < select.x).toBe(true);

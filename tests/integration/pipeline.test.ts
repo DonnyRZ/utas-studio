@@ -1,6 +1,6 @@
 import { afterAll, expect, it, vi } from 'vitest';
-import { readFile } from 'node:fs/promises';
-import type { Batch, Job, Version } from '../../src/domain/types';
+import { readFile, readdir } from 'node:fs/promises';
+import type { Batch, Job, Version, LibraryDetail } from '../../src/domain/types';
 import { examples } from './drafts-fixture';
 import { openaiFixture } from './openai-fixture';
 
@@ -17,9 +17,9 @@ test('PostgreSQL memulihkan batch, menyimpan blueprint, dan memakai ulang embedd
   process.env.OPENAI_EMBEDDING_MODEL = 'fixture-embedding';
   const { pool } = await import('../../src/server/db/client');
   try {
-    await pool.query(await readFile('drizzle/0000_studio.sql', 'utf8'));
-    await pool.query(await readFile('drizzle/0001_model_native_dimensions.sql', 'utf8'));
-    await pool.query(await readFile('drizzle/0002_batch_target_count.sql', 'utf8'));
+    for (const file of (await readdir('drizzle')).filter(name => name.endsWith('.sql')).sort()) {
+      await pool.query(await readFile(`drizzle/${file}`, 'utf8'));
+    }
     await pool.query('TRUNCATE studio_jobs, embeddings, drafts, draft_archive, batches, blueprints, example_revisions, examples RESTART IDENTITY');
     const { GET, POST, PATCH } = await import('../../src/app/api/[...path]/route');
     const { perform } = await import('../../src/server/jobs/runner');
@@ -35,40 +35,42 @@ test('PostgreSQL memulihkan batch, menyimpan blueprint, dan memakai ulang embedd
       expect(res.ok, data.error).toBe(true);
       return data as T;
     };
-    await call('examples', 'POST', { items: examples });
-    const started = await call<Job>('analyze', 'POST', {});
+    const collection=await call<LibraryDetail>('styles','POST',{name:'Regresi blueprint '+Date.now()});
+    const base=`styles/${collection.library.id}`;
+    await call(`${base}/examples`, 'POST', { items: examples });
+    const started = await call<Job>(`${base}/analyze`, 'POST', {});
     await perform(started.id);
     const analyzed = await call<Job>(`jobs/${started.id}`);
     expect(analyzed.result?.checks).toHaveLength(1);
     expect(analyzed.result?.profiles[0].provisional).toBe(false);
-    const version = await call<Version>('blueprint', 'POST', { jobId: started.id,
+    const version = await call<Version>(`${base}/blueprint`, 'POST', { jobId: started.id,
       profiles: [{ name: 'Observasi', instructions: ['Akhiri dengan belokan.'] }] });
-    const generation = await call<Job>('batches', 'POST', { topic: 'Jualan online', count: 7, profiles: ['Observasi'], versionId: version.id });
+    const generation = await call<Job>('batches', 'POST', { topic: 'Jualan online', count: 13, profiles: ['Observasi'], versionId: version.id });
     await perform(generation.id);
     expect((await call<Job>(`jobs/${generation.id}`)).status).toBe('failed');
     const path = `batches/${generation.batchId}`;
     const partial = await call<Batch>(path);
-    expect(partial.targetCount).toBe(7);
-    expect(partial.drafts).toHaveLength(5);
+    expect(partial.targetCount).toBe(13);
+    expect(partial.drafts).toHaveLength(10);
     fake.control.failSecondGroup = false;
     const continuing = await call<Job>(`${path}/complete`, 'POST', {});
     await perform(continuing.id);
     const full = await call<Batch>(path);
-    expect(full.targetCount).toBe(7);
-    expect(full.drafts).toHaveLength(7);
-    expect(full.drafts.slice(0, 5)).toEqual(partial.drafts);
-    expect(fake.control.embedded).toHaveLength(7);
-    expect(new Set(fake.control.embedded).size).toBe(7);
+    expect(full.targetCount).toBe(13);
+    expect(full.drafts).toHaveLength(13);
+    expect(full.drafts.slice(0, 10)).toEqual(partial.drafts);
+    expect(fake.control.embedded).toHaveLength(13);
+    expect(new Set(fake.control.embedded).size).toBe(13);
     fake.control.replace = true;
     const replacement = await call<Job>(`${path}/drafts/1/replace`, 'POST', {});
     await perform(replacement.id);
     await perform(replacement.id);
     const final = await call<Batch>(path);
-    expect(final.targetCount).toBe(7);
-    expect(final.drafts).toHaveLength(7);
+    expect(final.targetCount).toBe(13);
+    expect(final.drafts).toHaveLength(13);
     expect(final.drafts[0].angle).toBe('Timbangan rusak');
     expect(final.drafts.slice(1)).toEqual(full.drafts.slice(1));
-    expect(fake.control.embedded).toHaveLength(8);
+    expect(fake.control.embedded).toHaveLength(14);
     expect(full.profiles).toEqual(['Kreatif bebas']);
     expect(full.drafts.every(draft=>draft.profile==='Kreatif bebas')).toBe(true);
   } finally {
