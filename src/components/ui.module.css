@@ -17,7 +17,7 @@
 .button .spinner { width: 16px; height: 16px; border-width: 2px; }
 .job progress { width: 100%; accent-color: var(--blue); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.title { display: inline-block; position: relative; padding-bottom: 13px; width: fit-content; }
+.title { display: inline-block; position: relative; padding-bottom: 13px; width: fit-content; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .title::after { content: ""; position: absolute; inset: auto auto 1px 35%; height: 6px; width: 33%; border-radius: 50%; background: #f24937; transform: rotate(-2deg); }
 .titleBlue::after { left: 10%; background: #438fff; width: 36%; }
 

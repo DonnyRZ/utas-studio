@@ -1,23 +1,19 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Blueprint, Version } from '../../domain/types';
 import { normalize } from '../../domain/text';
-import { defaultStyles } from '../ai/defaults';
 import { mode } from '../config';
 import { Problem } from '../errors';
 import { db } from './client';
 import { blueprints } from './schema';
 
-export async function activeVersion(): Promise<Version | null> {
+export async function activeVersion(libraryId?: number): Promise<Version | null> {
   const [row] = await db.select({ id: blueprints.id, blueprint: blueprints.blueprint }).from(blueprints)
-    .where(eq(blueprints.mode, mode)).orderBy(desc(blueprints.id)).limit(1);
+    .where(and(eq(blueprints.mode, mode), libraryId === undefined ? isNull(blueprints.libraryId) : eq(blueprints.libraryId, libraryId)))
+    .orderBy(desc(blueprints.id)).limit(1);
   return row ?? null;
 }
 
-export async function selectedVersion() {
-  return await activeVersion() ?? defaultStyles;
-}
-
-export async function activate(jobId: string, blueprint: Blueprint, edits: { name: string; instructions: string[] }[]) {
+export async function activate(jobId: string, blueprint: Blueprint, edits: { name: string; instructions: string[] }[], libraryId?: number) {
   if (blueprint.profiles.length !== edits.length) throw new Problem(400, 'Daftar profil berubah.');
   const names = new Set<string>();
   const profiles = blueprint.profiles.map((profile, i) => {
@@ -36,7 +32,7 @@ export async function activate(jobId: string, blueprint: Blueprint, edits: { nam
   const data = { ...blueprint, profiles, checks: blueprint.checks.map((item) => ({
     ...item, profile: rename.get(item.profile) ?? item.profile,
   })) };
-  const [row] = await db.insert(blueprints).values({ jobId, blueprint: data, mode }).onConflictDoNothing().returning();
+  const [row] = await db.insert(blueprints).values({ jobId, blueprint: data, mode, libraryId: libraryId ?? null }).onConflictDoNothing().returning();
   if (!row) {
     const [existing] = await db.select().from(blueprints)
       .where(and(eq(blueprints.jobId, jobId), eq(blueprints.mode, mode)));

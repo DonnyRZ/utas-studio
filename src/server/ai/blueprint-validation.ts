@@ -23,7 +23,7 @@ export function verifyProfiles(profiles: Profile[], sources: Example[]) {
   for (const profile of profiles) {
     const name = normalize(profile.name);
     if (!name || names.has(name) || profile.name.length > 80 || !profile.summary.trim() ||
-        !profile.miniExample.trim() || !profile.rules.some((rule) => rule.core) ||
+        !profile.miniExample.trim() || !profile.rules.length ||
         profile.minEmoji < 0 || profile.maxEmoji < profile.minEmoji || profile.maxEmoji > 50 ||
         profile.maxCharacters < 1 || profile.maxCharacters > 500) {
       throw new Problem(422, 'Profil gaya atau batas penulisan belum valid.');

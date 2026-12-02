@@ -20,7 +20,8 @@ const profile: Profile = {
 
 describe('teks dan asal bukti', () => {
   it('memisahkan contoh sambil mempertahankan satu baris baru di dalam utas', () => {
-    expect(splitExamples('Halo\r\nlanjutan\r\n---\r\nDua\n\nTiga')).toEqual(['Halo\r\nlanjutan', 'Dua', 'Tiga']);
+    expect(splitExamples('Halo\r\nlanjutan\r\n---\r\nDua\n\nTiga')).toEqual(['Halo\r\nlanjutan', 'Dua\n\nTiga']);
+    expect(splitExamples('Satu\n\nDua')).toEqual(['Satu','Dua']);
   });
   it('menghitung emoji sebagai rangkaian, termasuk bendera dan keycap', () => {
     expect(metrics('Ini 🇮🇩, 👩🏽‍💻, dan 1️⃣!').emojis).toBe(3);

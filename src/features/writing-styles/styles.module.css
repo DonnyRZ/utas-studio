@@ -1,9 +1,15 @@
 .columns { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); align-items: start; gap: 14px; }
 .libraryColumn, .blueprintColumn { min-width: 0; }
+.libraryGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 12px; }
+.libraryCard { display: grid; grid-template-columns: 64px minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 16px; border-radius: 18px; background: white; border: 1px solid var(--line); color: var(--ink); text-align: left; }
+.libraryCard:hover { border-color: var(--blue); }
+.libraryCard strong, .libraryCard small { display: block; overflow-wrap: anywhere; }
+.libraryCard small { margin-top: 6px; color: var(--muted); }
+.steps { display: flex; flex-wrap: wrap; gap: 8px 24px; list-style-position: inside; margin: 0; padding: 12px; border-radius: 14px; background: var(--sky); font-size: .87rem; }
+.steps li[data-done=true] { font-weight: 800; }
 .empty { align-content: center; justify-items: center; text-align: center; min-height: 370px; }
 .art { width: 204px; height: 155px; object-fit: contain; mix-blend-mode: multiply; }
 .styleArt { width: min(100%, 240px); margin-inline: auto; mix-blend-mode: multiply; }
-.spark { color: var(--red); }
 .reference { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 12px; border-top: 1px solid var(--line); padding-top: 13px; }
 .reference p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10em; overflow: auto; }
 .referenceActions, .blueprintActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -16,15 +22,17 @@
 .profile small { display: block; }
 .pastePreview { list-style: none; display: grid; gap: 7px; padding: 0; margin: 0; }
 .pastePreview li { background: var(--sky); padding: 10px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.importControl { min-width: 0; width: 100%; min-height: 44px; padding: 10px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+input.importControl { padding: 4px; }
+.importControl::file-selector-button { min-height: 36px; margin-right: 8px; padding: 6px 10px; color: var(--ink); background: var(--sky); border: 0; border-radius: 8px; font: inherit; font-weight: 750; cursor: pointer; }
 .guide { min-width: 0; margin: 0; padding: 14px; background: #f6f9ff; border: 1px solid var(--line); border-radius: 13px; }
 .activeHead, .blankBlueprint { display: grid; justify-items: center; gap: 9px; }
 .activeHead > div { justify-self: stretch; }
-.previewArt, .analysisArt, .deferred { display: none; }
+.previewArt, .analysisArt { display: none; }
 @media (min-width: 701px) and (max-width: 940px) { .reference { grid-template-columns: 1fr; } }
 @media (max-width: 700px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
   .columns[data-blueprint-first=true] .blueprintColumn { grid-row: 1; }
-  .spark { width: 32px; height: 37px; }
   .empty { min-height: 0; padding: 16px; }
   .empty > button { width: 100%; }
   .art { width: min(57vw, 210px); height: 136px; }
@@ -33,7 +41,6 @@
   .blankBlueprint h2 { font-size: 1.22rem; }
   .activeHead { grid-template-columns: minmax(0, 1fr) minmax(80px, 43%); align-items: center; }
   .styleArt { max-height: 104px; object-fit: contain; }
-  .deferred { display: block; font-size: .84rem; }
   .blueprintActions { display: grid; width: 100%; }
   .reference { grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 14px; padding: 11px; }
   .referenceActions { display: grid; grid-template-columns: 1fr 1fr; }

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import type { Job } from '../../src/domain/types';
@@ -13,8 +13,9 @@ test('worker pg-boss menjalankan batch dan klik ganda tetap membuat satu batch',
   process.env.DATABASE_URL = testUrl;
   process.env.UTAS_MODE = 'demo';
   const { pool } = await import('../../src/server/db/client');
-  await pool.query(await readFile('drizzle/0000_studio.sql', 'utf8'));
-  await pool.query(await readFile('drizzle/0002_batch_target_count.sql', 'utf8'));
+  for (const file of (await readdir('drizzle')).filter(name => name.endsWith('.sql')).sort()) {
+    await pool.query(await readFile(`drizzle/${file}`, 'utf8'));
+  }
   const { POST, GET } = await import('../../src/app/api/[...path]/route');
   const worker = spawn(process.execPath, ['--import', 'tsx', 'src/server/jobs/worker.ts'], {
     env: { ...process.env, DATABASE_URL: testUrl, UTAS_MODE: 'demo' },

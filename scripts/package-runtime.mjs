@@ -12,6 +12,6 @@ await cp('node_modules', `${output}/node_modules`, { recursive: true, dereferenc
 await cp('build/ops', `${output}/ops`, { recursive: true });
 await cp('drizzle', `${output}/drizzle`, { recursive: true });
 await cp('infra/deploy/worker-health.mjs', `${output}/ops/worker-health.mjs`);
-for (const path of ['server.js', 'ops/worker.mjs', 'ops/migrate.mjs']) {
+for (const path of ['server.js', 'ops/worker.mjs', 'ops/migrate.mjs', 'ops/cancel-rollback.mjs']) {
   if (!(await lstat(`${output}/${path}`)).isFile()) throw new Error(`Missing runtime file: ${path}`);
 }

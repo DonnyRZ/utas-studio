@@ -105,8 +105,9 @@ reuses a stable `infrastructure/database.compose.yaml`; changing that configurat
 requires planned database maintenance rather than silently recreating PostgreSQL.
 Each release
 first verifies the old gateway, creates a custom-format database backup and checks
-its archive, then runs migrations with bounded lock/statement timeouts. Migration
-failure leaves the active app untouched. Migrations must remain compatible with
+its archive, then drains the previous worker before migrations and candidate
+startup. The previous web continues serving. Migration failure resumes that
+worker. Migrations use bounded lock/statement timeouts and must remain compatible with
 both versions; schema reversal and automatic database restore are prohibited.
 
 The inactive slot starts web and pg-boss worker from the same image and private
@@ -117,12 +118,25 @@ container remain constant on routine releases. There is no proxy restart.
 
 After switching, gateway checks run again, plus public HTTPS checks when the
 `prod` Environment variable `APP_URL` is configured. A pre-commit failure restores
-the old pointer and removes only the failed candidate. A failed first release
+the old pointer and stops only the failed candidate. Before the previous worker
+resumes, a scoped helper atomically cancels unfinished reference-style jobs in
+both the app and pg-boss records. Saved references and drafts remain intact;
+those jobs show a retryable failure instead of being interpreted by an older
+worker as free writing. The database also fences subsequent generation or
+replacement jobs for those style batches: new applications explicitly write job
+protocol 2, while omitted legacy protocol values default to 1 and are rejected
+for a persisted style snapshot. This protection remains after the cancellation
+snapshot, so an older web cannot silently enqueue fresh free-writing work for a
+styled batch following rollback. Its free-writing jobs remain usable; changing
+styled batches requires a compatible application release. Human edits are not
+treated as automatic regeneration. Free-writing jobs and other modes are retained.
+If the candidate cannot stop or queue settlement fails, the previous worker stays
+stopped for manual recovery. A failed first release
 removes its pointer and reports failure. It never restores a database automatically.
 If committing the release markers fails, their previous state is restored along
 with the route; a partly written marker cannot label old traffic as the new release.
-After success, the old worker receives graceful shutdown (up to five minutes)
-before container removal; the pg-boss queue and completed drafts persist in DB.
+After success, the previous web and stopped worker are removed; the pg-boss
+queue and completed drafts persist in DB. Worker draining allows up to five minutes.
 Jobs retain pg-boss retry/at-least-once semantics; this is not an exactly-once claim.
 
 Next assets for active and rollback revisions remain available, preventing stale
@@ -136,6 +150,10 @@ For rollback, inspect the active/rollback markers and database compatibility,
 then run the existing rollback image through the same `deploy.sh` with its actual
 image ID and matching revision, as `utas-deploy`, under the same lock. Do not
 rebuild old source or hand-edit active markers to bypass readiness.
+Images must advertise the supported queue protocol. Pre-style images lack that
+capability and are rejected before changing the active release; returning to
+one requires planned queue compatibility work. Automatic failure recovery during
+the first style release uses its new helper before resuming the previous worker.
 
 ## Operations and checks
 
@@ -156,8 +174,8 @@ Windows skips Linux-only shell/symlink tests; the required GitHub Linux job runs
 DNS: `utas-studio.my.id` A → `202.155.17.2`; `www.utas-studio.my.id` CNAME →
 `utas-studio.my.id`. Public ports 80/443 belong only to container `utas-prod-https`.
 HTTP redirects to HTTPS; the HTTPS `www` origin redirects to the primary origin.
-The application remains the existing unauthenticated workspace in demo mode;
-HTTPS does not add authentication or enable paid AI.
+The application retains its configured runtime mode and workspace access;
+HTTPS itself does not add authentication or enable paid AI.
 
 Root installs `infra/deploy/https.Caddyfile` as `/etc/utas-studio/https/Caddyfile`
 and `https.compose.yaml` as `/etc/utas-studio/https/compose.yaml` (0644). Existing

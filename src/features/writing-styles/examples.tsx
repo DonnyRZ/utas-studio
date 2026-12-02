@@ -11,15 +11,19 @@ import { useStudio } from '../studio/provider';
 import styles from './styles.module.css';
 
 type Modal = { type: 'paste' } | { type: 'edit' | 'delete'; example: Example };
-export function Examples({ examples }: { examples: Example[] }) {
+export function Examples({ examples, basePath, onChanged, single = false }: {
+  examples: Example[]; basePath: `styles/${number}/examples`; onChanged?: () => Promise<unknown>; single?: boolean;
+}) {
   const { refresh, notify } = useStudio();
   const [modal, setModal] = useState<Modal | null>(null);
   const [paste, setPaste] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const items = splitExamples(paste);
+  const [multiple, setMultiple] = useState(!single);
+  const items = multiple ? splitExamples(paste) : paste.trim() ? [paste.trim()] : [];
+  const changed = onChanged ?? refresh;
   const invalid = items.some((text) => length(text) > 2000) ? 'Maksimum 2.000 karakter per contoh.'
-    : items.length > 100 ? 'Maksimum 100 contoh sekaligus.' : '';
+    : items.length > 200 ? 'Maksimum 200 contoh sekaligus.' : '';
   const open = (dialog: Modal) => { setError(''); setModal(dialog); };
   const close = () => { if (!busy) setModal(null); };
 
@@ -47,19 +51,34 @@ export function Examples({ examples }: { examples: Example[] }) {
         setBusy(true);
         setError('');
         try {
-          const data = await api<{ added: number; skipped: number }>('examples', 'POST', { items });
-          await refresh();
+          const data = await api<{ added: number; skipped: number }>(basePath, 'POST', { items });
+          await changed();
           setPaste('');
           setModal(null);
           notify(`${data.added} contoh disimpan${data.skipped ? `, ${data.skipped} dilewati` : ''}.`);
         } catch (err) { setError((err as Error).message); }
         finally { setBusy(false); }
       }}>
-        <label className="label">Tempel beberapa utas
+        {single && <label className="label">Cara menambahkan
+          <select className={styles.importControl} value={multiple ? 'multiple' : 'single'} onChange={event => setMultiple(event.target.value === 'multiple')}>
+            <option value="single">Satu utas, pertahankan semua baris</option>
+            <option value="multiple">Beberapa utas, pisahkan dengan ---</option>
+          </select>
+        </label>}
+        <label className="label">{multiple ? 'Tempel beberapa utas' : 'Teks utas referensi'}
           <textarea rows={6} value={paste} onChange={(event) => setPaste(event.target.value)}
             placeholder="Tempel teks utas di sini…" />
         </label>
-        <p className="muted">Pisahkan utas dengan baris kosong atau baris berisi tiga tanda hubung.</p>
+        <p className="muted">{multiple ? 'Pisahkan utas dengan baris berisi tiga tanda hubung (---) agar baris kosong di dalam utas tetap utuh. Tanpa ---, baris kosong menjadi pemisah. Periksa jumlah dan pratinjau sebelum menyimpan.' : 'Baris kosong di dalam utas tetap disimpan sebagai bagian dari satu referensi.'}</p>
+        {single && <label className="label">Impor berkas teks
+          <input className={styles.importControl} type="file" accept=".txt,text/plain" onChange={async event => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (file.size > 1_000_000 || !file.name.toLowerCase().endsWith('.txt')) { setError('Gunakan berkas .txt maksimal 1 MB.'); return; }
+            try { setPaste(await file.text()); setError(''); } catch { setError('Berkas belum bisa dibaca.'); }
+            event.target.value = '';
+          }} />
+        </label>}
         {!!items.length && <><p><strong>{items.length} contoh terdeteksi</strong></p>
           <ol className={styles.pastePreview}>{items.slice(0, 4).map((text, index) =>
             <li key={index}>{text.length > 180 ? `${text.slice(0, 180)}…` : text}</li>)}</ol></>}
@@ -71,8 +90,8 @@ export function Examples({ examples }: { examples: Example[] }) {
     </Dialog>}
     {modal?.type === 'edit' && <TextEditor title="Edit contoh" label="Isi utas" initial={modal.example.text}
       max={2000} close={close} save={async (text) => {
-        await api(`examples/${modal.example.id}`, 'PATCH', { text, revision: modal.example.revision });
-        await refresh();
+        await api(`${basePath}/${modal.example.id}`, 'PATCH', { text, revision: modal.example.revision });
+        await changed();
         notify('Contoh diperbarui.');
       }} />}
     {modal?.type === 'delete' && <Dialog title="Hapus contoh ini?" drawer={false} close={close}>
@@ -83,8 +102,8 @@ export function Examples({ examples }: { examples: Example[] }) {
           setBusy(true);
           setError('');
           try {
-            await api(`examples/${modal.example.id}`, 'DELETE', { revision: modal.example.revision });
-            await refresh();
+            await api(`${basePath}/${modal.example.id}`, 'DELETE', { revision: modal.example.revision });
+            await changed();
             setModal(null);
             notify('Contoh dihapus.');
           } catch (err) { setError((err as Error).message); }

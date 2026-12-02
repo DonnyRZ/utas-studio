@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import type { Draft, HistoryEntry, Slot } from '../../domain/types';
+import type { Draft, HistoryEntry, Slot, StyleContext } from '../../domain/types';
 import { mode } from '../config';
 import { Problem } from '../errors';
 import { db, pool } from './client';
@@ -13,10 +13,13 @@ export async function getBatch(id: number) {
 }
 
 export async function readBatch(id: number) {
-  const { topic, targetCount, versionId, profiles, createdAt, drafts: items } = await getBatch(id);
+  const { topic, targetCount, versionId, profiles, createdAt, drafts: items, styleContext } = await getBatch(id);
   const latest = await pool.query<{ error: string }>(
     'SELECT error FROM studio_jobs WHERE batch_id=$1 ORDER BY created_at DESC LIMIT 1', [id]);
-  return { id, topic, targetCount, versionId, profiles, createdAt, drafts: items.map(({ slot, text, profile, angle, device }) =>
+  return { id, topic, targetCount, versionId, profiles, createdAt,
+    styleLibraryId: styleContext?.libraryId ?? null,
+    styleContext: styleContext ? { ...styleContext, version: { ...styleContext.version, blueprint: { ...styleContext.version.blueprint, sources: undefined } }, selectedExamples: undefined } : null,
+    drafts: items.map(({ slot, text, profile, angle, device }) =>
     ({ slot, text, profile, angle, device })), lastError: latest.rows[0]?.error ?? null };
 }
 
@@ -29,6 +32,10 @@ export function history(): Promise<HistoryEntry[]> {
 
 export async function savePlan(id: number, plan: Slot[]) {
   await db.update(batches).set({ plan }).where(eq(batches.id, id));
+}
+
+export async function saveStyleContext(id: number, styleContext: StyleContext) {
+  await db.update(batches).set({ styleContext }).where(eq(batches.id, id));
 }
 
 export async function saveDraft(id: number, draft: Draft, assessment: object, replace = false, expected?: string) {

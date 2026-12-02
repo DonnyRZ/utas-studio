@@ -184,13 +184,14 @@ for (const scenario of ['good', 'bad-health', 'empty-js', 'foreign-asset']) linu
   } finally { await new Promise(r => server.close(r)); }
 });
 
-for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'marker-failure', 'database-config-change', 'gateway-failure', 'busy']) linux(`rollout preserves traffic: ${scenario}`, () => {
+for (const scenario of ['success', 'migration-failure', 'candidate-failure', 'public-failure', 'marker-failure', 'database-config-change', 'gateway-failure', 'busy', 'worker-drain-failure', 'candidate-stop-failure', 'rollback-cancel-failure', 'worker-resume-failure', 'missing-queue-protocol', 'legacy-queue-protocol']) linux(`rollout preserves traffic: ${scenario}`, () => {
   const root = fixture(); const bin = join(root, 'bin'); mkdirSync(bin);
   const log = join(root, 'commands'); const ops = resolve('infra/deploy');
   mkdirSync(join(root, 'gateway/routes/green'), { recursive: true });
   symlinkSync('routes/green', join(root, 'gateway/current'));
   write(join(root, 'active-slot'), 'green'); write(join(root, 'active-commit'), old);
   write(join(root, 'active-image'), `ghcr.io/donnyrz/utas-studio:prod-sha-${old}-1-1`);
+  write(join(root, 'old-worker-running'), 'running');
   if (scenario === 'database-config-change') {
     mkdirSync(join(root,'infrastructure')); write(join(root,'infrastructure/database.compose.yaml'),'different database configuration');
   }
@@ -199,14 +200,38 @@ printf '%s\\n' "$*" >> "$LOG"
 case "$1" in
  image)
   if [[ "$2" == inspect ]]; then
-   case "$*" in *revision*) echo "$RELEASE_SHA";; *source*) echo https://github.com/DonnyRZ/utas-studio;; *) echo "$EXPECTED_IMAGE_ID";; esac
+   case "$*" in
+    *queue-protocol*) case "$SCENARIO" in missing-queue-protocol) echo '<no value>';; legacy-queue-protocol) echo 1;; *) echo 2;; esac;;
+    *revision*) echo "$RELEASE_SHA";; *source*) echo https://github.com/DonnyRZ/utas-studio;; *) echo "$EXPECTED_IMAGE_ID";;
+   esac
   fi;;
  ps) [[ "$SCENARIO" != busy || "$*" != *label=com.docker.compose.project=utas-prod-blue* ]] || echo occupied;;
  compose)
+  if [[ "$*" == *utas-prod-green* && "$*" == *' stop --timeout 330 worker' ]]; then
+   [[ "$SCENARIO" != worker-drain-failure ]] || exit 1
+   rm -f "$UTAS_DEPLOY_ROOT/old-worker-running"
+  fi
+  if [[ "$*" == *utas-prod-blue* && "$*" == *' up -d --no-build --wait --wait-timeout 120'* ]]; then
+   [[ ! -f "$UTAS_DEPLOY_ROOT/old-worker-running" ]] || { echo 'Old and candidate workers would overlap' >&2; exit 97; }
+   touch "$UTAS_DEPLOY_ROOT/candidate-running"
+  fi
+  if [[ "$*" == *utas-prod-blue* && "$*" == *' stop --timeout 330' ]]; then
+   [[ "$SCENARIO" != candidate-stop-failure ]] || exit 1
+   rm -f "$UTAS_DEPLOY_ROOT/candidate-running"
+  fi
+  if [[ "$*" == *utas-prod-green* && "$*" == *' start worker' ]]; then
+   [[ ! -f "$UTAS_DEPLOY_ROOT/candidate-running" && ! -f "$UTAS_DEPLOY_ROOT/pending-style-job" ]] || { echo 'Unsafe old-worker restart' >&2; exit 96; }
+   [[ "$SCENARIO" != worker-resume-failure ]] || exit 1
+   touch "$UTAS_DEPLOY_ROOT/old-worker-running"
+  fi
   [[ "$SCENARIO" != candidate-failure || "$*" != *' up -d --no-build --wait --wait-timeout 120'* || "$*" == *database.compose.yaml* ]] || exit 1
   [[ "$*" != *' ps -q web'* ]] || echo candidate;;
  exec) [[ "$*" != *pg_dump* ]] || echo fake-dump;;
- run) [[ "$SCENARIO" != migration-failure ]] || exit 1;;
+ run)
+  if [[ "$*" == *ops/cancel-rollback.mjs* ]]; then
+   [[ "$SCENARIO" != rollback-cancel-failure ]] || exit 1
+   rm -f "$UTAS_DEPLOY_ROOT/pending-style-job"
+  else [[ "$SCENARIO" != migration-failure ]] || exit 1; fi;;
  cp) for target in "$@"; do :; done; mkdir -p "$target"; echo 'asset' > "$target/chunk.js";;
 esac
 exit 0
@@ -214,7 +239,10 @@ exit 0
   write(join(bin, 'python3'), `#!/bin/bash
 if [[ "$1" == */bootstrap-db.py ]]; then exit 0; fi
 if [[ "$1" == */probe.py ]]; then
- [[ "$SCENARIO" != public-failure || "$2" != https://* ]] || exit 1
+ if [[ "$2" == https://* && ( "$SCENARIO" == public-failure || "$SCENARIO" == candidate-stop-failure || "$SCENARIO" == rollback-cancel-failure || "$SCENARIO" == worker-resume-failure ) ]]; then
+  touch "$UTAS_DEPLOY_ROOT/pending-style-job"
+  exit 1
+ fi
  exit 0
 fi
 exec /usr/bin/python3 "$@"
@@ -243,5 +271,28 @@ exec /usr/bin/mv "$@"
       assert.equal(existsSync(join(root, 'rollback-commit')), false);
       assert.equal(existsSync(join(root, 'active-slot.next')), false);
     }
+    const commands=readFileSync(log,'utf8').split('\n').filter(Boolean);
+    if(['missing-queue-protocol','legacy-queue-protocol'].includes(scenario)){
+      assert.equal(result.status,78,'Incompatible image requires explicit maintenance');
+      assert.match(result.stderr,/pre-style rollback requires planned maintenance/);
+      assert.ok(commands.every(line=>line.startsWith('image inspect ')),'Protocol rejection must only inspect image metadata');
+      assert.equal(existsSync(join(root,'deploy.lock')),false,'Reject before creating even the deployment lock');
+      assert.equal(existsSync(join(root,'infrastructure')),false,'No database or backup setup');
+      assert.equal(existsSync(join(root,'backups')),false,'No backup mutation');
+    }
+    const oldStop=commands.findIndex(line=>line.includes('utas-prod-green')&&line.endsWith(' stop --timeout 330 worker'));
+    const candidateStart=commands.findIndex(line=>line.includes('utas-prod-blue')&&line.includes(' up -d --no-build --wait'));
+    const oldStart=commands.findIndex(line=>line.includes('utas-prod-green')&&line.endsWith(' start worker'));
+    const settle=commands.findIndex(line=>line.includes('ops/cancel-rollback.mjs'));
+    if(candidateStart!==-1)assert.ok(oldStop!==-1&&oldStop<candidateStart,'Old worker must drain before candidate can consume');
+    if(oldStart!==-1&&candidateStart!==-1){
+      const candidateStop=commands.findIndex(line=>line.includes('utas-prod-blue')&&line.endsWith(' stop --timeout 330'));
+      assert.ok(candidateStop>candidateStart,'Candidate stop follows its startup');
+      assert.ok(candidateStop<settle&&settle<oldStart,'Rollback must stop candidate and settle jobs before old-worker restart');
+    }
+    const preserveStopped=['success','candidate-stop-failure','rollback-cancel-failure','worker-resume-failure'].includes(scenario);
+    assert.equal(existsSync(join(root,'old-worker-running')),!preserveStopped,'Worker must resume on safe rollback and remain stopped on unsafe rollback');
+    if(scenario==='worker-drain-failure')assert.equal(candidateStart,-1,'Failed drain must not start a candidate');
+    if(['candidate-stop-failure','rollback-cancel-failure'].includes(scenario))assert.equal(oldStart,-1,'Unsafe cleanup must not resume old consumer');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

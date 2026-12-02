@@ -7,6 +7,7 @@ import { TextEditor } from '../../components/text-editor';
 import { Button, Headline, JobStatus, Notice } from '../../components/ui';
 import { POST_LIMIT, type Batch, type Draft, type Job } from '../../domain/types';
 import { FREE_WRITING } from '../../domain/free-writing';
+import { batchMutationPath } from '../../domain/batch-routes';
 import { api } from '../studio/api';
 import { useStudio } from '../studio/provider';
 import styles from './posts.module.css';
@@ -34,7 +35,7 @@ export function Results({ batch, compose, openHistory }: { batch: Batch; compose
     setError('');
     try {
       start(await api<Job>(slot
-        ? `batches/${batch.id}/drafts/${slot}/replace` : `batches/${batch.id}/complete`, 'POST', {}));
+        ? `${batchMutationPath(batch)}/drafts/${slot}/replace` : `${batchMutationPath(batch)}/complete`, 'POST', {}));
     } catch (err) { setError((err as Error).message); }
     finally { setSending(null); }
   };
@@ -100,7 +101,7 @@ export function Results({ batch, compose, openHistory }: { batch: Batch; compose
     </div>}
     {edit && <TextEditor title="Edit draf" label="Isi postingan" initial={edit.text} max={POST_LIMIT}
       close={() => setEdit(null)} save={async (text) => {
-        setBatch(await api<Batch>(`batches/${batch.id}/drafts/${edit.slot}`, 'PATCH', { text, previous: edit.text }));
+        setBatch(await api<Batch>(`${batchMutationPath(batch)}/drafts/${edit.slot}`, 'PATCH', { text, previous: edit.text }));
         notify('Perubahan tersimpan.');
       }} />}
     {copy && <Dialog title="Salin draf" close={() => setCopy(null)}>

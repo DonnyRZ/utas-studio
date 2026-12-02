@@ -1,4 +1,5 @@
 FROM node:24-bookworm-slim
+LABEL io.utas-studio.queue-protocol="2"
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=127.0.0.1 PORT=3000
 WORKDIR /app
 COPY --chown=node:node runtime/ ./

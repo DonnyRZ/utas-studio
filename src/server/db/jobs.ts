@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { TARGET, type Blueprint, type Example, type Job, type Version } from '../../domain/types';
+import { TARGET, type Blueprint, type Example, type Job, type Version, type StyleContext } from '../../domain/types';
 import { mode } from '../config';
 import { Problem } from '../errors';
 import { pool } from './client';
 
 type JobInput = { examples?: Example[]; previousText?: string };
 type JobRow = Job & { input: JobInput; queued_at: Date | null };
-const columns = 'id,kind,status,batch_id AS "batchId",slot,phase,completed,total,error,result,input,queued_at';
+const columns = 'id,kind,status,batch_id AS "batchId",library_id AS "libraryId",slot,phase,completed,total,error,result,input,queued_at';
 const publicJob = ({ input: _input, queued_at: _queued, ...job }: JobRow): Job => job;
 
 export async function getJob(id: string) {
@@ -17,16 +17,18 @@ export async function getJob(id: string) {
 }
 export async function readJob(id: string) { return publicJob(await getJob(id)); }
 
-export async function latestJob(filter: 'running' | 'analysis') {
+export async function latestJob(filter: 'running' | 'analysis', libraryId?: number) {
   const condition = filter === 'running' ? "status IN ('queued','working')" : "kind='analyze'";
   const { rows: [job] } = await pool.query<JobRow>(
-    `SELECT ${columns} FROM studio_jobs WHERE mode=$1 AND ${condition} ORDER BY created_at DESC LIMIT 1`, [mode]);
+    `SELECT ${columns} FROM studio_jobs WHERE mode=$1 AND ${condition}
+      ${filter === 'analysis' ? 'AND library_id IS NOT DISTINCT FROM $2' : ''} ORDER BY created_at DESC LIMIT 1`,
+    filter === 'analysis' ? [mode, libraryId ?? null] : [mode]);
   return job ? publicJob(job) : null;
 }
 
 type QueueOptions = {
-  kind: Job['kind']; batchId?: number; slot?: number; input?: JobInput;
-  create?: { topic: string; count?: number; version: Version; profiles: string[] };
+  kind: Job['kind']; batchId?: number; slot?: number; input?: JobInput; libraryId?: number;
+  create?: { topic: string; count?: number; version: Version; profiles: string[]; styleContext?: StyleContext };
 };
 export async function enqueue(options: QueueOptions) {
   const { kind, slot, input, create } = options;
@@ -36,11 +38,11 @@ export async function enqueue(options: QueueOptions) {
     await client.query('BEGIN');
     let batchId = options.batchId ?? null;
     if (create) {
-      const { topic, count = TARGET, version, profiles } = create;
+      const { topic, count = TARGET, version, profiles, styleContext } = create;
       if (!Number.isInteger(count) || count < 1 || count > TARGET) throw new Problem(400, 'Jumlah utas harus 1 sampai 25.');
       const { rows: [batch] } = await client.query<{ id: number }>(
-        'INSERT INTO batches(topic,mode,version_id,profiles,blueprint,target_count) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
-        [topic, mode, version.id, JSON.stringify(profiles), JSON.stringify(version.blueprint), count]);
+        'INSERT INTO batches(topic,mode,version_id,profiles,blueprint,target_count,style_context) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+        [topic, mode, version.id, JSON.stringify(profiles), JSON.stringify(version.blueprint), count, styleContext ? JSON.stringify(styleContext) : null]);
       batchId = batch.id;
     }
     if (batchId && !create) {
@@ -50,9 +52,9 @@ export async function enqueue(options: QueueOptions) {
         throw new Problem(409, 'Batch sudah lengkap.');
       }
     }
-    await client.query(`INSERT INTO studio_jobs(id,mode,kind,status,batch_id,slot,input,phase)
-      VALUES ($1,$2,$3,'queued',$4,$5,$6,'Menunggu worker')`,
-    [id, mode, kind, batchId, slot ?? null, JSON.stringify(input ?? {})]);
+    await client.query(`INSERT INTO studio_jobs(id,mode,kind,status,batch_id,slot,input,phase,library_id,protocol_version)
+      VALUES ($1,$2,$3,'queued',$4,$5,$6,'Menunggu worker',$7,2)`,
+    [id, mode, kind, batchId, slot ?? null, JSON.stringify(input ?? {}), options.libraryId ?? create?.styleContext?.libraryId ?? null]);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
