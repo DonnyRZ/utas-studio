@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon } from '../../components/icons';
 import { useStudio } from './provider';
+import { InstallApp } from '../install/install-app';
 import styles from './header.module.css';
 
 export function Header() {
@@ -19,6 +20,7 @@ export function Header() {
         <span className={styles.tabIcon}><Icon name="pages" /></span>Gaya Penulisan
       </Link>
     </nav>
+    <InstallApp />
     {studio?.mode === 'demo' && <span className={styles.mode}>Mode demo</span>}
     {path === '/' && studio && <button type="button" className={styles.history} aria-label="Riwayat"
       onClick={() => setHistoryOpen(true)}><Icon name="history" /></button>}
